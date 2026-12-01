@@ -1,3 +1,0 @@
-D:\qt\Tools\CMake_64\bin\cmake.exe -E rm -f CMakeFiles\work2.dir/objects.a
-D:\qt\Tools\mingw1310_64\bin\ar.exe qc CMakeFiles\work2.dir/objects.a @CMakeFiles\work2.dir\objects1.rsp
-D:\qt\Tools\mingw1310_64\bin\g++.exe -g -mwindows -Wl,--whole-archive CMakeFiles\work2.dir/objects.a -Wl,--no-whole-archive -o work2.exe -Wl,--out-implib,libwork2.dll.a -Wl,--major-image-version,0,--minor-image-version,0 @CMakeFiles\work2.dir\linkLibs.rsp
