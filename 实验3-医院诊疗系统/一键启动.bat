@@ -32,7 +32,21 @@ echo [失败] 数据库启动超时，仍尝试启动程序 ...
 :run
 netstat -ano | findstr /C:":3306" | findstr /C:"LISTENING" >nul
 if not errorlevel 1 (echo [2/2] 数据库就绪，正在启动程序 ...) else (echo [2/2] 数据库未就绪，正在启动程序 ...)
-start "" "%~dp0bin\ClinicSystem.exe"
+rem ---- 优先启动最新编译版 build\debug，找不到再用 bin 下的成品 ----
+set "APP=%ROOT%\bin\ClinicSystem.exe"
+set "APPDIR=%ROOT%\bin"
+if exist "%ROOT%\build\debug\ClinicSystem.exe" set "APP=%ROOT%\build\debug\ClinicSystem.exe"
+if exist "%ROOT%\build\debug\ClinicSystem.exe" set "APPDIR=%ROOT%\build\debug"
+if not exist "%APP%" (
+    echo [失败] 找不到 ClinicSystem.exe，请先用 Qt Creator 编译一次。
+    pause
+    exit /b
+)
+rem build\debug 版需要 Qt 运行库，bin 里有 MySQL 客户端库，都临时加进 PATH
+set "PATH=%ROOT%\bin;%PATH%"
+if exist "D://Qt//6.11.2//mingw_64//bin//Qt6Cored.dll" set "PATH=D://Qt//6.11.2//mingw_64//bin;%PATH%"
+cd /d "%APPDIR%"
+start "" "%APP%"
 echo.
 echo 程序窗口应已弹出：账号 admin，密码 123456。
 echo 本窗口可以关闭，不影响已启动的程序。
