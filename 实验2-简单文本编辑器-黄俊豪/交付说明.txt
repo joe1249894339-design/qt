@@ -1,0 +1,29 @@
+实验 2：简单文本编辑器（Qt Widgets）交付说明
+================================================
+
+1. 源码
+   本目录就是 Qt 工程根目录，双击 TextEditor.pro 可用 Qt Creator 打开，
+   选择 Desktop Qt 6.11.2 MinGW 64-bit 套件后构建。
+
+2. 可执行程序
+   bin\TextEditor.exe
+   同目录已带 Qt6Core/Gui/Widgets、platforms/qwindows.dll、styles 和 MinGW 运行库，
+   可直接双击运行；也可以带参数打开文件：
+       TextEditor.exe demo\sample.txt
+
+3. 实验报告
+   report\实验2-简单文本编辑器-黄俊豪.docx
+   报告中的运行截图在 report\screenshots\ 下；如果本人需要替换成自己的截图，
+   可直接在 docx 中右键图片“更改图片”。
+
+4. 测试
+   report\test_output.txt 为最终 Qt Test 输出（15 passed, 0 failed）。
+   源码在 tests\，构建方法见 README.md。
+
+5. GitHub 与视频
+   GitHub 仓库创建、提交和测试视频由本人完成；提交顺序参考 GIT_COMMIT_PLAN.md，
+   录屏分镜参考 DEMO_SCRIPT.md。
+
+6. 说明
+   实际开发环境为 Qt 6.11.2 / MinGW 64-bit；实验文档写的是 Qt 5.12.11，
+   源码在文件编码处保留了 Qt 5/6 条件编译，但未在 Qt 5.12 实机复验。

@@ -1,0 +1,28 @@
+# ---- Qt 编译产物 ----
+build*/
+release/
+debug/
+*.o
+*.obj
+Makefile
+Makefile.*
+.qmake.stash
+moc_*.cpp
+moc_*.h
+ui_*.h
+qrc_*.cpp
+*.pdb
+*.ilk
+
+# ---- 体积大、可由源码重新编译生成的运行包 ----
+# 若老师要求提交可直接运行的成品，删掉下面这一行
+bin/
+
+# ---- MySQL 绿色版与数据目录（约 1.1GB，无需提交）----
+mysql/
+
+# ---- 本机/编辑器杂项 ----
+.vscode/
+.qtc_clangd/
+*.user
+*.autosave

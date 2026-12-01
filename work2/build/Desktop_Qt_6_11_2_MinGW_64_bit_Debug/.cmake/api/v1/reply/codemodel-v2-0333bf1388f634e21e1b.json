@@ -1,0 +1,79 @@
+{
+	"configurations" : 
+	[
+		{
+			"directories" : 
+			[
+				{
+					"build" : ".",
+					"hasInstallRule" : true,
+					"jsonFile" : "directory-.-Debug-addd227bb004c8fdce4b.json",
+					"minimumCMakeVersion" : 
+					{
+						"string" : "3.16"
+					},
+					"projectIndex" : 0,
+					"source" : ".",
+					"targetIndexes" : 
+					[
+						0,
+						1,
+						2
+					]
+				}
+			],
+			"name" : "Debug",
+			"projects" : 
+			[
+				{
+					"directoryIndexes" : 
+					[
+						0
+					],
+					"name" : "work2",
+					"targetIndexes" : 
+					[
+						0,
+						1,
+						2
+					]
+				}
+			],
+			"targets" : 
+			[
+				{
+					"directoryIndex" : 0,
+					"id" : "work2::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-work2-Debug-f75c1e221d178be6c9a6.json",
+					"name" : "work2",
+					"projectIndex" : 0
+				},
+				{
+					"directoryIndex" : 0,
+					"id" : "work2_autogen::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-work2_autogen-Debug-4fd61cee65d1546ac98a.json",
+					"name" : "work2_autogen",
+					"projectIndex" : 0
+				},
+				{
+					"directoryIndex" : 0,
+					"id" : "work2_autogen_timestamp_deps::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-work2_autogen_timestamp_deps-Debug-9f372d4498169c2d751b.json",
+					"name" : "work2_autogen_timestamp_deps",
+					"projectIndex" : 0
+				}
+			]
+		}
+	],
+	"kind" : "codemodel",
+	"paths" : 
+	{
+		"build" : "D:/qt\u4f5c\u4e1a/work2/build/Desktop_Qt_6_11_2_MinGW_64_bit_Debug",
+		"source" : "D:/qt\u4f5c\u4e1a/work2"
+	},
+	"version" : 
+	{
+		"major" : 2,
+		"minor" : 7
+	}
+}
