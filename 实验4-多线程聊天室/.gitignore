@@ -1,0 +1,14 @@
+# 编译产物
+release/
+debug/
+Makefile
+Makefile.*
+.qmake.stash
+*.o
+moc_*
+qrc_*
+*.user
+
+# 运行产物
+bin/
+logs/
