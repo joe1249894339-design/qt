@@ -1,5 +1,9 @@
 #include "gateway.h"
-Gateway::Gateway(quint16 p):port(p){
+Gateway::Gateway(quint16 p,QString settings):config(settings),port(p){
+    if(!config.isEmpty()){
+        QSettings store(config,QSettings::IniFormat);
+        armed=store.value("armed",false).toBool();
+    }
     connect(&socket,&QTcpSocket::connected,this,[this]{
         input.clear();serial=0;previous.clear();
         send(wire::frame("sync","GW",++serial,armed));
@@ -10,10 +14,27 @@ Gateway::Gateway(quint16 p):port(p){
     connect(&socket,&QTcpSocket::readyRead,this,[this]{
         if(!input.feed(socket.readAll(),[this](auto raw){
             emit log("接收  "+QString::fromUtf8(raw));
-            auto o=wire::parse(raw);
-            if(o["type"].toString()!="arm")return;
+            const auto o=wire::parse(raw);
+            int seq=o["seq"].toInt();
+            if(o["type"]=="query"){
+                send(wire::frame("mode","GW",seq,armed));return;
+            }
+            if(o["type"]!="arm")return;
             if(drop){drop=false;emit log("已丢弃本次命令，模拟超时");emit changed();return;}
-            armed=o["value"].toBool();
+            const bool request=o["value"].toBool();
+            // 执行瞬间重新检查，不能仅依赖监测端点击时的状态。
+            if(request)for(int i=0;i<3;i++)if(!enabled[i]||active[i]){
+                send(wire::frame("reject","GW",seq,armed));return;
+            }
+            if(!config.isEmpty()){
+                QSettings store(config,QSettings::IniFormat);
+                store.setValue("armed",request);store.sync();
+                if(store.status()!=QSettings::NoError){
+                    emit log("保存模式失败，拒绝切换");
+                    send(wire::frame("reject","GW",seq,armed));return;
+                }
+            }
+            armed=request;
             send(wire::frame("ack","GW",o["seq"].toInt(),armed));
             emit changed();
         }))socket.abort();

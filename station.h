@@ -12,7 +12,7 @@ class Station:public QObject {
     QTimer tick,deadline;
     QElapsedTimer clock;
     wire::Lines lines;
-    int serial=0;
+    int serial=0,query=0;
     bool target=false;
     void accept();
     void receive(QByteArray raw);
@@ -35,9 +35,11 @@ public:
     void record(QString id,QString detail,bool alarm=false){
         if(!events.add(id,detail,alarm))notice="写入失败  "+events.error;
         emit history();
+        if(alarm)emit alarmRaised();
     }
 signals:
     void log(QString message);
     void changed();
     void history();
+    void alarmRaised();
 };

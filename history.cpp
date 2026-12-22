@@ -32,6 +32,20 @@ void Monitor::selection(){
         model.index(table->currentIndex().row(),4).data().toString()=="待确认");
 }
 void Monitor::reload(){
+    const int row=table->currentIndex().row();
+    const auto id=model.index(row,0).data();
+    bool restore=table->selectionModel()->hasSelection()&&id.isValid();
     model.reload(core.events.db,filter->currentIndex(),node->currentIndex(),search->text().trimmed());
+    // 新事件可能插到首行，使用主键恢复选择。
+    if(restore){
+        int i=0;
+        for(;;){
+            for(;i<model.rowCount();++i)if(model.index(i,0).data()==id){
+                table->selectRow(i);selection();return;
+            }
+            if(!model.canFetchMore({}))break;
+            model.fetchMore({});
+        }
+    }
     selection();
 }
