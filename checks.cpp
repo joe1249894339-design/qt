@@ -22,6 +22,25 @@ private slots:
         {Events e(path);QCOMPARE(e.pending(),1);QVERIFY(e.confirm(1));QVERIFY(!e.confirm(1));}
         Events e(path);QCOMPARE(e.pending(),0);
     }
+    void mismatchedReply(){
+        Station server(":memory:",0);
+        QTcpSocket gw;
+        gw.connectToHost(QHostAddress::LocalHost,server.port());
+        QTRY_VERIFY(server.peer);
+        gw.write(wire::frame("sync","GW",1,false));
+        for(auto id:wire::ids)gw.write(wire::frame("state",id,2,false));
+        QTRY_VERIFY(server.nodes[2].online);
+        server.command(true);
+        const auto seq=server.pending;
+        QVERIFY(seq>0);
+        gw.write(wire::frame("ack","GW",seq+1,true)+wire::frame("ack","GW",seq,false));
+        gw.write(wire::frame("state","D01",3,false));
+        QTRY_COMPARE(server.nodes[0].seq,3);
+        QVERIFY(!server.armed);QCOMPARE(server.pending,seq);
+        gw.write(wire::frame("ack","GW",seq,true));
+        QTRY_VERIFY(server.armed);
+        QCOMPARE(server.pending,0);
+    }
     void walkthrough();
 };
 void Checks::walkthrough(){
