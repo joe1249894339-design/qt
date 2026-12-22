@@ -1,0 +1,8 @@
+build*/
+*.user*
+.qtcreator/
+*.db*
+*.log
+*.exe
+*.dll
+evidence/
