@@ -57,11 +57,13 @@ void Station::command(bool on){
 }
 void Station::receive(QByteArray raw){
     emit log("接收  "+QString::fromUtf8(raw.left(220)));
-    auto o=wire::parse(raw);
+    const auto o=wire::parse(raw);
+    // 非 const operator[] 会给空对象插入键。读取字段之前就拦截错误。
+    if(o.isEmpty()){emit log("拒绝非法报文");return;}
     auto type=o["type"].toString(),id=o["id"].toString();
     const int seq=o["seq"].toInt();
     const bool v=o["value"].toBool();
-    if(o.isEmpty()||type=="arm"){emit log("拒绝非法报文");return;}
+    if(type=="arm"){emit log("拒绝非法报文");return;}
     if(type=="sync"||type=="ack"){
         if(type=="sync"?synced:(seq!=pending||v!=target)){
             emit log("忽略非当前应答");return;
@@ -71,6 +73,7 @@ void Station::receive(QByteArray raw){
         record(id,armed?"已布防":"已撤防");emit changed();return;
     }
     int i=wire::ids.indexOf(id);
+    if(i<0)return;
     auto &n=nodes[i];
     if(seq<=n.seq){emit log("忽略重复或过期序号");return;}
     bool first=!n.online,edge=n.active!=v;
