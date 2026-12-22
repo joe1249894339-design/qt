@@ -1,5 +1,6 @@
 #include <QtTest>
 #include "monitor.h"
+#include "trend.h"
 #include "simulator.h"
 class Checks:public QObject {
     Q_OBJECT
@@ -42,6 +43,61 @@ private slots:
         QCOMPARE(server.pending,0);
     }
     void walkthrough();
+    void transition(){
+        Monitor m(":memory:",0);Simulator s(m.core.port());
+        QTRY_VERIFY(m.core.nodes[2].online);
+        m.arm->click();s.flip[1]->click();
+        QTRY_VERIFY(!m.core.pending&&m.core.nodes[1].active);
+        QVERIFY(!m.core.armed&&!s.link.armed);
+        QVERIFY(m.core.notice.contains("拒绝"));
+        qInfo()<<"T10 rejected arm with concurrent window opening";
+        s.flip[1]->click();QTRY_VERIFY(!m.core.nodes[1].active);
+        m.arm->click();QTRY_VERIFY(m.core.armed);
+        s.fault->click();m.disarm->click();
+        QTRY_VERIFY_WITH_TIMEOUT(m.core.notice.contains("核对实际"),5500);
+        QVERIFY(m.core.armed&&m.core.synced);
+        QCOMPARE(m.core.events.pending(),0);
+        for(auto &n:m.core.nodes)QVERIFY(n.online);
+        qInfo()<<"T11 disarm timed out, mode read back, no offline alarms";
+    }
+    void restart(){
+        QTemporaryDir dir;QVERIFY(dir.isValid());QString file=dir.filePath("test.ini");
+        Monitor m(":memory:",0);
+        {
+            Simulator s(m.core.port(),file);QTRY_VERIFY(m.core.nodes[2].online);
+            m.arm->click();QTRY_VERIFY(m.core.armed);
+        }
+        QTRY_VERIFY(!m.core.peer);QCOMPARE(m.core.events.pending(),1);
+        {
+            Simulator s(m.core.port(),file);QTRY_VERIFY(m.core.nodes[2].online);
+            QVERIFY(m.core.armed&&s.link.armed);s.flip[1]->click();
+            QTRY_COMPARE(m.core.events.pending(),2);
+            m.disarm->click();QTRY_VERIFY(!m.core.armed);
+        }
+        QTRY_VERIFY(!m.core.peer);
+        Simulator fresh(m.core.port(),file);QTRY_VERIFY(m.core.synced);
+        QVERIFY(!m.core.armed);
+        qInfo()<<"T12 gateway restart restored both armed and disarmed modes";
+    }
+    void selectionAndCsv(){
+        Monitor m(":memory:",0);Simulator s(m.core.port());QTRY_VERIFY(m.core.nodes[2].online);
+        m.arm->click();QTRY_VERIFY(m.core.armed);
+        s.flip[1]->click();QTRY_COMPARE(m.core.events.pending(),1);
+        m.table->selectRow(0);auto id=m.model.index(0,0).data();
+        s.flip[1]->click();QTRY_VERIFY(!m.core.nodes[1].active);
+        QVERIFY(m.ack->isEnabled());
+        QCOMPARE(m.model.index(m.table->currentIndex().row(),0).data(),id);
+        m.ack->click();QCOMPARE(m.core.events.pending(),0);
+        QCOMPARE(m.today,1);QVERIFY(m.lamp->text().contains("灭"));
+        qInfo()<<"T13 selection preserved and correct alarm confirmed";
+        m.filter->setCurrentIndex(4);QCOMPARE(m.model.rowCount(),1);
+        QTemporaryDir dir;QFile file(dir.filePath("export.csv"));
+        QVERIFY(m.exportCsv(file.fileName()));QVERIFY(file.open(QIODevice::ReadOnly));
+        auto csv=QString::fromUtf8(file.readAll());
+        QVERIFY(csv.contains("已确认")&&csv.contains("紧急")&&csv.contains("W01"));
+        QCOMPARE(csv.count(QChar(10)),2);
+        qInfo()<<"T14 filtered CSV header plus one urgent confirmed event";
+    }
 };
 void Checks::walkthrough(){
     ui::theme();
@@ -85,10 +141,16 @@ void Checks::walkthrough(){
     QCOMPARE(m.core.events.pending(),2);
     s.on[0]->click();QTRY_VERIFY(m.core.nodes[0].online);
     qInfo()<<"T07 D01 offline then online; W01 and P01 stayed online";
+    m.stats->click();
+    auto chart=static_cast<Trend*>(m.stack->currentWidget());
+    QCOMPARE(chart->count[6][0],2);QCOMPARE(chart->count[6][1],1);
+    QCOMPARE(m.today,3);QVERIFY(m.lamp->text().contains("亮"));
+    QVERIFY(m.grab().save("trend.png"));m.stats->click();
+    qInfo()<<"T15 trend totals: urgent=2 offline=1, pending lamp on";
     m.disarm->click();QTRY_VERIFY(!m.core.armed);
     s.fault->click();m.arm->click();
     QTRY_VERIFY_WITH_TIMEOUT(m.log->toPlainText().contains("应答超时"),4500);
-    QTRY_VERIFY(m.core.synced && m.core.nodes[2].online);
+    QTRY_VERIFY(m.core.synced && m.core.nodes[2].online && m.core.notice.contains("核对实际"));
     QVERIFY(!m.core.armed);QCOMPARE(m.core.pending,0);
     qInfo()<<"T08 suppressed arm command timed out, resynced disarmed";
     s.power->click();QTRY_VERIFY(!m.core.synced && !m.core.nodes[1].online);

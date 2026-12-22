@@ -7,7 +7,7 @@ public:
     QPushButton *power,*fault,*repeat,*bad,*flip[3];
     QCheckBox *on[3];
     QLabel *status,*state[3];
-    explicit Simulator(quint16 port=wire::port):link(port){
+    explicit Simulator(quint16 port=wire::port,QString settings={}):link(port,settings){
         using namespace ui;
         auto v=page(this,"门窗安防 · 设备模拟器",820,570);
         status=header(v,"设备模拟器","SENSOR SIM     /     127.0.0.1 : "+QString::number(port)+"     /     心跳 2 秒");

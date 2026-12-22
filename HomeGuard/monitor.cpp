@@ -1,10 +1,15 @@
 #include "monitor.h"
+#include "trend.h"
 using namespace ui;
 Monitor::Monitor(QString path,quint16 port):core(path,port){
-    auto v=page(this,"门窗状态监测与家居安防告警系统",1000,660);
+    auto v=page(this,"门窗状态监测与家居安防告警系统",1060,705);
     status=header(v,"家居安防监测台","HOME GUARD     /     住宅 01     /     TCP  127.0.0.1 : "+QString::number(core.port()));
     auto control=row(v);
     control->addWidget(summary=label("","bold"));control->addStretch();
+    control->addWidget(lamp);
+    sound->setChecked(QCoreApplication::applicationName()=="HomeGuard"&&!qApp->arguments().contains("--verify"));
+    control->addWidget(sound);
+    connect(&core,&Station::alarmRaised,this,[this]{if(sound->isChecked())QApplication::beep();});
     control->addWidget(note=label("","hint"));
     control->addWidget(arm);control->addWidget(disarm);
     auto cards=row(v);
@@ -16,12 +21,20 @@ Monitor::Monitor(QString path,quint16 port):core(path,port){
         col->addWidget(times[i]=label("","hint"));
     }
     auto nav=row(v);auto title=label("事件与告警","bold");
-    nav->addWidget(title);nav->addStretch();nav->addWidget(logs);
+    nav->addWidget(title);nav->addStretch();nav->addWidget(stats);nav->addWidget(logs);
     v->addWidget(stack,1);historyPage();stack->addWidget(log);
-    connect(logs,&QPushButton::clicked,this,[this,title]{
-        int i=1-stack->currentIndex();stack->setCurrentIndex(i);
-        title->setText(i?"通信日志":"事件与告警");logs->setText(i?"返回事件列表":"通信日志");
-    });
+    auto chart=new Trend;stack->addWidget(chart);
+    auto showPage=[this,title,chart](int page){
+        int i=stack->currentIndex()==page?0:page;
+        if(i==2)chart->load(core.events.db);
+        stack->setCurrentIndex(i);
+        title->setText(i==1?"通信日志":i==2?"告警统计":"事件与告警");
+        logs->setText(i==1?"返回列表":"通信日志");stats->setText(i==2?"返回列表":"七日统计");
+    };
+    connect(logs,&QPushButton::clicked,this,[showPage]{showPage(1);});
+    connect(stats,&QPushButton::clicked,this,[showPage]{showPage(2);});
+    auto dayTimer=new QTimer(this);
+    connect(dayTimer,&QTimer::timeout,this,[this]{counts();refresh();});dayTimer->start(60000);
     connect(arm,&QPushButton::clicked,this,[this]{core.command(true);});
     connect(disarm,&QPushButton::clicked,this,[this]{core.command(false);});
     connect(&core,&Station::log,log,&QPlainTextEdit::appendPlainText);
@@ -41,5 +54,16 @@ void Monitor::refresh(){
         values[i]->setStyleSheet(!n.online?"color:#647789":n.active?"color:#c24430":"color:#08796f");
         times[i]->setText(QString(n.online?"在线    最近上报  ":"未连接    最后上报  ")+n.stamp);
     }
-    summary->setText(QString("节点在线  %1 / 3      待确认  %2").arg(online).arg(core.events.pending()));
+    int pending=core.events.pending();
+    lamp->setText(pending>0?"●  模拟灯亮":pending==0?"○  模拟灯灭":"灯状态未知");
+    lamp->setStyleSheet(pending>0?"color:#bb520c;font-weight:bold":"color:#617888");
+    summary->setText(QString("在线  %1 / 3    今日告警  %2    待确认  %3").arg(online)
+        .arg(today<0?"—":QString::number(today)).arg(pending<0?"—":QString::number(pending)));
+}
+void Monitor::counts(){
+    QSqlQuery q(core.events.db);
+    q.prepare("SELECT COUNT(*) FROM events WHERE alarm=1 AND substr(stamp,1,10)=?");
+    q.addBindValue(QDate::currentDate().toString(Qt::ISODate));
+    today=q.exec()&&q.next()?q.value(0).toInt():-1;
+    if(stack->currentIndex()==2)static_cast<Trend*>(stack->widget(2))->load(core.events.db);
 }

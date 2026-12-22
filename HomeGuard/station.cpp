@@ -9,10 +9,18 @@ Station::Station(QString path,quint16 port):events(path){
     tick.start(250);
     deadline.setSingleShot(true);
     connect(&deadline,&QTimer::timeout,this,[this]{
+        if(!peer)return;
+        if(query){
+            emit log("模式查询无应答，重新连接");
+            peer->abort();return;
+        }
+        // 控制失应不等于三个传感器都失联。先在原连接上回读模式。
         emit log("应答超时 #"+QString::number(pending));
-        pending=0;synced=false;
-        if(peer)peer->abort();
-        notice="应答超时，等待重新同步";emit changed();
+        pending=0;synced=false;query=++serial;
+        auto request=wire::frame("query","GW",query,false);
+        peer->write(request);emit log("发送  "+QString::fromUtf8(request.trimmed()));
+        deadline.start(3000);
+        notice="应答超时，正在核对模式";emit changed();
     });
 }
 void Station::accept(){
@@ -30,7 +38,9 @@ void Station::accept(){
     });
     connect(s,&QTcpSocket::disconnected,this,[this,s]{
         deadline.stop();pending=0;synced=false;peer=nullptr;
-        for(int i=0;i<3;i++)offline(i);
+        query=0;
+        for(auto &n:nodes)n.online=false;
+        record("GW","网关离线",armed);
         notice="网关断开，等待重连";
         emit log(notice);emit changed();s->deleteLater();
     });
@@ -64,13 +74,23 @@ void Station::receive(QByteArray raw){
     const int seq=o["seq"].toInt();
     const bool v=o["value"].toBool();
     if(type=="arm"){emit log("拒绝非法报文");return;}
-    if(type=="sync"||type=="ack"){
-        if(type=="sync"?synced:(seq!=pending||v!=target)){
-            emit log("忽略非当前应答");return;
+    if(id=="GW"){
+        const bool accept=(type=="sync"&&!synced&&!query) ||
+            (type=="mode"&&query==seq) ||
+            (type=="ack"&&seq==pending&&v==target) ||
+            (type=="reject"&&seq==pending);
+        if(!accept){emit log("忽略非当前应答");return;}
+        const bool newlyArmed=!armed&&v;
+        deadline.stop();query=0;pending=0;armed=v;synced=true;
+        notice=type=="reject"?"切换被拒绝，请检查节点和配置":
+               type=="mode"?"应答超时，已核对实际模式":
+               type=="ack"?"命令 #"+QString::number(seq)+" 已应答":"网关模式已同步";
+        record(id,type=="reject"?"模式切换被拒绝":armed?"已布防":"已撤防");
+        if(newlyArmed)for(int j=0;j<3;j++){
+            if(nodes[j].online&&nodes[j].active)
+                record(wire::ids[j],wire::names[j]+"布防时已触发",true);
         }
-        deadline.stop();pending=0;armed=v;synced=true;
-        notice=(type=="ack"?"命令 #"+QString::number(seq)+" 已应答":"网关模式已同步");
-        record(id,armed?"已布防":"已撤防");emit changed();return;
+        emit changed();return;
     }
     int i=wire::ids.indexOf(id);
     if(i<0)return;

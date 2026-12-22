@@ -17,6 +17,8 @@ public:
                    "eid INTEGER PRIMARY KEY,stamp TEXT NOT NULL,node TEXT NOT NULL,"
                    "detail TEXT NOT NULL,alarm INTEGER NOT NULL,confirmed TEXT)"))
             error=q.lastError().text();
+        if(error.isEmpty()&&!q.exec("CREATE INDEX IF NOT EXISTS event_pending ON events(alarm,confirmed)"))
+            error=q.lastError().text();
     }
     ~Events(){db.close();db={};QSqlDatabase::removeDatabase(connection);}
     bool add(QString id,QString detail,bool alarm=false){

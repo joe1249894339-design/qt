@@ -3,6 +3,12 @@
 class Monitor:public QWidget {
 public:
     Station core;
+    QCheckBox *sound=new QCheckBox("提示音");
+    QLabel *lamp=ui::label("");
+    QPushButton *stats=ui::button("七日统计");
+    bool exportCsv(QString filename);
+    int today=0;
+    void counts();
     Journal model;
     QTableView *table=new QTableView;
     QStackedWidget *stack=new QStackedWidget;
