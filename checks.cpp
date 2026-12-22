@@ -55,6 +55,29 @@ void Checks::walkthrough(){
     m.search->setText("客厅窗");QCOMPARE(m.model.rowCount(),1);
     QVERIFY(m.grab().save("history.png"));
     qInfo()<<"T05 confirmed alarm found by W01 and keyword";
+    m.filter->setCurrentIndex(0);m.node->setCurrentIndex(0);m.search->clear();
+    s.flip[2]->click();QTRY_COMPARE(m.core.events.pending(),1);
+    QTest::qWait(2300);QCOMPARE(m.core.events.pending(),1);
+    s.flip[2]->click();QTRY_VERIFY(!m.core.nodes[2].active);
+    qInfo()<<"T06 PIR active through heartbeat; one alarm";
+    s.on[0]->click();
+    QTRY_VERIFY_WITH_TIMEOUT(!m.core.nodes[0].online,8000);
+    QVERIFY(m.core.nodes[1].online&&m.core.nodes[2].online);
+    QCOMPARE(m.core.events.pending(),2);
+    s.on[0]->click();QTRY_VERIFY(m.core.nodes[0].online);
+    qInfo()<<"T07 D01 offline then online; W01 and P01 stayed online";
+    m.disarm->click();QTRY_VERIFY(!m.core.armed);
+    s.fault->click();m.arm->click();
+    QTRY_VERIFY_WITH_TIMEOUT(m.log->toPlainText().contains("应答超时"),4500);
+    QTRY_VERIFY(m.core.synced && m.core.nodes[2].online);
+    QVERIFY(!m.core.armed);QCOMPARE(m.core.pending,0);
+    qInfo()<<"T08 suppressed arm command timed out, resynced disarmed";
+    s.power->click();QTRY_VERIFY(!m.core.synced && !m.core.nodes[1].online);
+    s.power->click();QTRY_VERIFY(m.core.synced && m.core.nodes[2].online);
+    QCOMPARE(m.core.events.pending(),2);
+    qInfo()<<"T09 manual disconnect and reconnect; old alarms retained";
+    QFile trace("tcp.txt");QVERIFY(trace.open(QIODevice::WriteOnly));
+    trace.write(m.log->toPlainText().toUtf8());
 }
 QTEST_MAIN(Checks)
 #include "checks.moc"
