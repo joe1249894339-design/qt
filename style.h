@@ -4,7 +4,7 @@ namespace ui {
 inline void theme(){
     QApplication::setStyle("Fusion");
     qApp->setStyleSheet(R"(
-    QWidget {font-family:"Microsoft YaHei UI";font-size:14px;color:#18364a}
+    QWidget {font-family:"Microsoft YaHei","Microsoft YaHei UI",Arial;font-size:14px;color:#18364a}
     QWidget#page {background:#f1f5f8}
     QFrame#box, QTableView, QPlainTextEdit {background:white;border:1px solid #d9e3ea;border-radius:9px}
     QFrame#banner {background:#112f43;border-radius:11px}

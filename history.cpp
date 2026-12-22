@@ -10,7 +10,9 @@ void Monitor::historyPage(){
     table->setModel(&model);table->setSelectionBehavior(QAbstractItemView::SelectRows);
     table->setSelectionMode(QAbstractItemView::SingleSelection);
     table->setAlternatingRowColors(true);table->verticalHeader()->hide();table->setShowGrid(false);
-    table->verticalHeader()->setDefaultSectionSize(35);
+    table->verticalHeader()->setDefaultSectionSize(34);
+    // 首次查询之后模型才有六列，可按实际列号分配宽度。
+    reload();
     for(int i:{1,5})table->setColumnWidth(i,185);
     table->setColumnWidth(0,68);table->setColumnWidth(2,85);
     table->horizontalHeader()->setSectionResizeMode(3,QHeaderView::Stretch);

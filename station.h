@@ -26,6 +26,10 @@ public:
     int pending=0;
     QString notice="等待模拟器接入";
     explicit Station(QString path,quint16 port=wire::port);
+    ~Station() override{
+        // 先解除连接，防止 server 在 events 销毁后回调离线逻辑。
+        if(peer){peer->disconnect(this);peer->abort();}
+    }
     quint16 port()const{return server.serverPort();}
     void command(bool on);
     void record(QString id,QString detail,bool alarm=false){
