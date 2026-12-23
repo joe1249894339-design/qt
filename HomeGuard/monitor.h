@@ -3,6 +3,11 @@
 class Monitor:public QWidget {
 public:
     Station core;
+    QTimer pulse;
+    QDialog *alert=nullptr;
+    QLabel *message=nullptr;
+    QStringList triggers;
+    void warn(QString detail);
     QCheckBox *sound=new QCheckBox("提示音");
     QLabel *lamp=ui::label("");
     QPushButton *stats=ui::button("七日统计");

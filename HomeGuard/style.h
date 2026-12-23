@@ -1,6 +1,17 @@
 #pragma once
 #include <QtWidgets>
 namespace ui {
+inline QString dataDir(){
+    auto dir=QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    // 临时沙盒目录每次启动都会变化。优先使用应用旁的固定数据目录。
+    auto local=QCoreApplication::applicationDirPath()+"/data/"+QCoreApplication::applicationName();
+    if(dir.contains("#!sandbox.",Qt::CaseInsensitive)&&QDir().mkpath(local))return local;
+    if(!dir.isEmpty()&&QDir().mkpath(dir)){
+        QTemporaryFile probe(dir+"/write-XXXXXX");
+        if(probe.open())return dir;
+    }
+    QDir().mkpath(local);return local;
+}
 inline void theme(){
     QApplication::setStyle("Fusion");
     qApp->setStyleSheet(R"(
@@ -25,6 +36,22 @@ inline void theme(){
     QPlainTextEdit {font-family:Consolas,"Microsoft YaHei UI";padding:9px;font-size:13px}
     QCheckBox {spacing:6px}
     )");
+}
+inline bool owner(QWidget *parent){
+    QInputDialog pin(parent);
+    pin.setWindowTitle("主人回家 · 模拟验证");
+    pin.setLabelText("请输入演示 PIN（2468）以撤防");
+    pin.setTextEchoMode(QLineEdit::Password);
+    pin.setOkButtonText("确认撤防");
+    pin.setCancelButtonText("取消");
+    pin.setStyleSheet("QInputDialog {background:#17364b;} QInputDialog QLabel {color:#ffffff; font-weight:bold;} QInputDialog QLineEdit {color:#102e41; background:#ffffff;}");
+    if(pin.exec()!=QDialog::Accepted)return false;
+    if(pin.textValue()=="2468")return true;
+    QMessageBox warning(QMessageBox::Warning,"验证失败","演示 PIN 错误，仍保持布防。",QMessageBox::Ok,parent);
+    warning.setStyleSheet("QMessageBox {background:#17364b;} QMessageBox QLabel {color:white;}");
+    warning.button(QMessageBox::Ok)->setText("知道了");
+    warning.exec();
+    return false;
 }
 inline QLabel* label(QString text,QString role=""){
     auto l=new QLabel(text);l->setObjectName(role);return l;

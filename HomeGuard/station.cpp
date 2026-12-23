@@ -73,7 +73,8 @@ void Station::receive(QByteArray raw){
     auto type=o["type"].toString(),id=o["id"].toString();
     const int seq=o["seq"].toInt();
     const bool v=o["value"].toBool();
-    if(type=="arm"){emit log("拒绝非法报文");return;}
+    if(type=="request"){command(v);return;}
+    if(type=="arm"||type=="stored"){emit log("拒绝非法报文");return;}
     if(id=="GW"){
         const bool accept=(type=="sync"&&!synced&&!query) ||
             (type=="mode"&&query==seq) ||
@@ -99,9 +100,20 @@ void Station::receive(QByteArray raw){
     bool first=!n.online,edge=n.active!=v;
     n={seq,true,v,clock.elapsed(),wire::now().right(8)};
     if(first)record(id,wire::names[i]+"上线");
-    if(edge||(first&&v)){
+    const bool change=type=="change";
+    if(change||edge||(first&&v)){
         auto state=i==2?(v?"检测到活动":"恢复静止"):(v?"开启":"关闭");
-        record(id,wire::names[i]+state,armed&&v);
+        auto key=o.value("key").toString();
+        const bool alarm=v&&(change?o.value("protected").toBool():armed);
+        auto stamp=change?o.value("ts").toString():QString();
+        auto detail=wire::names[i]+state;
+        if(change&&o.value("delayed").toBool())detail+="（断线补传）";
+        if(record(id,detail,alarm,key,stamp)&&change){
+            // 入库或确认已存在后才通知网关清理该条缓存。
+            auto ack=QJsonDocument::fromJson(wire::frame("stored",id,seq,v)).object();
+            ack.insert("key",key);
+            peer->write(QJsonDocument(ack).toJson(QJsonDocument::Compact)+'\n');
+        }
     }
     emit changed();
 }

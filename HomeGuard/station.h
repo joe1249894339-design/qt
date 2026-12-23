@@ -32,14 +32,17 @@ public:
     }
     quint16 port()const{return server.serverPort();}
     void command(bool on);
-    void record(QString id,QString detail,bool alarm=false){
-        if(!events.add(id,detail,alarm))notice="写入失败  "+events.error;
-        emit history();
-        if(alarm)emit alarmRaised();
+    bool record(QString id,QString detail,bool alarm=false,QString key={},QString stamp={}){
+        bool inserted=false;
+        bool saved=events.add(id,detail,alarm,key,stamp,&inserted);
+        if(!saved)notice="写入失败  "+events.error;
+        if(inserted)emit history();
+        if(alarm&&(inserted||!saved))emit alarmRaised(detail);
+        return saved;
     }
 signals:
     void log(QString message);
     void changed();
     void history();
-    void alarmRaised();
+    void alarmRaised(QString detail);
 };
