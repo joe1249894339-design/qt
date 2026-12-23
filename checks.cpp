@@ -178,6 +178,78 @@ private slots:
         QVERIFY(!m.core.nodes[2].active);
         qInfo()<<"T24 simultaneous and staggered routes; T25 both manual sensors, shared PIR and reset";
     }
+    void reconnectAndSilence(){
+        Monitor m(":memory:",0);Simulator s(m.core.port());
+        QTRY_VERIFY(m.core.nodes[2].online);m.arm->click();QTRY_VERIFY(m.core.armed);
+        s.both->click();QTRY_COMPARE(m.core.events.pending(true),3);
+        QTRY_COMPARE(s.link.outstanding(),0);
+        s.power->click();QTRY_VERIFY(!m.core.synced);
+        s.power->click();QTRY_VERIFY(m.core.nodes[2].online);
+        QCOMPARE(m.core.events.pending(true),3);QCOMPARE(m.core.events.pending(),4);
+        m.filter->setCurrentIndex(4);QCOMPARE(m.model.rowCount(),3);
+        for(int i=0;i<3;i++){m.table->selectRow(i);m.ack->click();}
+        QCOMPARE(m.core.events.pending(true),0);QCOMPARE(m.core.events.pending(),1);
+        QVERIFY(!m.pulse.isActive()&&!m.alert->isVisible()&&m.lamp->text().contains("亮"));
+        qInfo()<<"T26 reconnect: 3 urgent + 1 offline; T27 no repeat tone after urgent confirmations";
+    }
+    void storeAndForward(){
+        QTemporaryDir tmp;QVERIFY(tmp.isValid());
+        auto cfg=tmp.filePath("gw.ini"),db=tmp.filePath("history.db");
+        {
+            Monitor m(db,0);Simulator s(m.core.port(),cfg);
+            QTRY_VERIFY(m.core.nodes[2].online);m.arm->click();QTRY_VERIFY(m.core.armed);
+            s.power->click();QTRY_VERIFY(!m.core.synced);
+            s.flip[1]->click();s.flip[1]->click();s.flip[0]->click();
+            QCOMPARE(s.link.outstanding(),3);
+        }
+        {
+            Monitor m(db,0);Simulator s(m.core.port(),cfg);
+            QTRY_VERIFY(m.core.nodes[2].online);QTRY_COMPARE(s.link.outstanding(),0);
+            QVERIFY(m.core.armed&&m.core.nodes[0].active&&!m.core.nodes[1].active);
+            QCOMPARE(m.core.events.pending(true),2);
+            m.search->setText("补传");QCOMPARE(m.model.rowCount(),3);
+            m.node->setCurrentIndex(2);QCOMPARE(m.model.rowCount(),2);
+            QVERIFY(m.model.index(0,3).data().toString().contains("关闭"));
+            QVERIFY(m.model.index(1,3).data().toString().contains("开启"));
+            s.flip[0]->click();s.flip[1]->click();QTRY_COMPARE(m.core.events.pending(true),3);
+            QTRY_COMPARE(s.link.outstanding(),0);
+        }
+        {
+            Monitor m(db,0);Simulator s(m.core.port(),cfg);
+            QTRY_VERIFY(m.core.nodes[2].online);
+            QVERIFY(m.core.armed&&!m.core.nodes[0].active&&m.core.nodes[1].active);
+            QCOMPARE(m.core.events.pending(true),3);
+            s.reset->click();QTRY_VERIFY(!m.core.nodes[1].active);
+        }
+        qInfo()<<"T28 offline open/close delivered across restarts; T29 restored live window once";
+    }
+    void independentSensors(){
+        Monitor m(":memory:",0);Simulator s(m.core.port());
+        QTRY_VERIFY(m.core.nodes[2].online);m.arm->click();QTRY_VERIFY(m.core.armed);
+        s.on[0]->click();QTRY_VERIFY_WITH_TIMEOUT(!m.core.nodes[0].online,8000);
+        QVERIFY(!s.door->isEnabled()&&s.windowIn->isEnabled());
+        s.windowIn->click();QTRY_VERIFY(m.core.nodes[1].active);
+        QTRY_COMPARE(m.core.events.pending(true),2);
+        s.reset->click();s.on[0]->click();s.on[1]->click();s.on[2]->click();
+        QVERIFY(s.door->isEnabled()&&!s.windowIn->isEnabled()&&!s.motion->isEnabled());
+        s.door->click();QTRY_VERIFY(m.core.nodes[0].active);
+        QTRY_COMPARE(s.scene,Simulator::Held);
+        QCOMPARE(m.core.events.pending(true),3);
+        qInfo()<<"T30 independent D01/W01/P01 during partial outages";
+    }
+    void interruptedRoute(){
+        Monitor m(":memory:",0);Simulator s(m.core.port());
+        QTRY_VERIFY(m.core.nodes[2].online);m.arm->click();QTRY_VERIFY(m.core.armed);
+        s.door->click();QTRY_VERIFY(s.route[0]>=4);
+        s.power->click();QTRY_VERIFY(!m.core.synced);
+        QTRY_COMPARE(s.scene,Simulator::Held);
+        QCOMPARE(s.route[0],26);QVERIFY(s.link.active[2]);
+        s.power->click();QTRY_VERIFY(m.core.nodes[2].active);
+        QCOMPARE(m.core.events.pending(true),2);
+        QTRY_COMPARE(s.link.outstanding(),0);s.reset->click();
+        QTRY_VERIFY(!m.core.nodes[0].active&&!m.core.nodes[2].active);
+        qInfo()<<"T31 offline route completed and PIR delivered once";
+    }
     void transition(){
         Monitor m(":memory:",0);Simulator s(m.core.port());
         QTRY_VERIFY(m.core.nodes[2].online);
