@@ -24,14 +24,14 @@ Gateway::Gateway(quint16 p,QString settings):config(settings),port(p){
             const bool request=o["value"].toBool();
             // 执行瞬间重新检查，不能仅依赖监测端点击时的状态。
             if(request)for(int i=0;i<3;i++)if(!enabled[i]||active[i]){
-                send(wire::frame("reject","GW",seq,armed));return;
+                send(wire::frame("reject","GW",seq,armed));emit rejected("请恢复上报并关闭门窗后重试");return;
             }
             if(!config.isEmpty()){
                 QSettings store(config,QSettings::IniFormat);
                 store.setValue("armed",request);store.sync();
                 if(store.status()!=QSettings::NoError){
                     emit log("保存模式失败，拒绝切换");
-                    send(wire::frame("reject","GW",seq,armed));return;
+                    send(wire::frame("reject","GW",seq,armed));emit rejected("模式保存失败，请检查配置目录写入权限");return;
                 }
             }
             armed=request;

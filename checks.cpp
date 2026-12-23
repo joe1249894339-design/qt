@@ -46,7 +46,7 @@ private slots:
     void scenarios(){
         Monitor m(":memory:",0);Simulator s(m.core.port());
         m.show();s.show();QTRY_VERIFY(m.core.nodes[2].online);
-        QVERIFY(!s.door->isEnabled());QVERIFY(s.grab().save("home.png"));
+        QVERIFY(s.door->isEnabled());QVERIFY(s.grab().save("home.png"));
         s.leave->click();QTRY_VERIFY(m.core.nodes[0].active);
         s.reset->click();QTRY_VERIFY(!m.core.nodes[0].active);
         QCOMPARE(s.scene,Simulator::Idle);QVERIFY(!m.core.armed);
@@ -74,7 +74,6 @@ private slots:
         s.motion->click();QTRY_COMPARE(m.core.events.pending(),5);
         QVERIFY(!m.core.nodes[0].active&&!m.core.nodes[1].active);
         qInfo()<<"T19 motion with both entrances closed";
-        s.reset->click();
         QTimer::singleShot(50,[]{
             auto pin=qobject_cast<QInputDialog*>(QApplication::activeModalWidget());
             if(pin){pin->setTextValue("0000");pin->accept();}
@@ -86,10 +85,42 @@ private slots:
             if(pin){pin->setTextValue("2468");pin->accept();}
         });
         s.home->click();QTRY_VERIFY(!m.core.armed&&!s.link.armed);
+        QVERIFY(s.link.active[2]);s.reset->click();QVERIFY(!s.link.active[2]);
         QCOMPARE(m.core.events.pending(),5);
         for(int i=0;i<5;i++){m.table->selectRow(0);m.ack->click();}
         QCOMPARE(m.core.events.pending(),0);QVERIFY(!m.alert->isVisible()&&!m.pulse.isActive());
         qInfo()<<"T20 wrong PIN blocked; correct PIN disarms; confirmation clears alert";
+    }
+    void manualReset(){
+        Monitor m(":memory:",0);Simulator s(m.core.port());m.show();s.show();
+        QTRY_VERIFY(m.core.nodes[2].online);
+        QTest::mouseClick(s.leave,Qt::LeftButton);
+        QTRY_COMPARE(s.scene,Simulator::Leaving);
+        QTest::mouseClick(s.door,Qt::LeftButton);
+        QCOMPARE(s.queued,Simulator::Door);
+        QTest::mouseClick(s.windowIn,Qt::LeftButton);
+        QCOMPARE(s.queued,Simulator::Window);
+        QTRY_VERIFY_WITH_TIMEOUT(m.core.armed,9000);
+        QTRY_COMPARE(m.core.events.pending(),2);
+        QTest::qWait(5300);
+        QCOMPARE(s.scene,Simulator::Held);
+        QVERIFY(s.link.armed&&s.link.active[1]&&s.link.active[2]);
+        QVERIFY(s.home->isEnabled()&&s.reset->isEnabled());
+        QVERIFY(s.grab().save("held.png"));
+        QTest::mouseClick(s.door,Qt::LeftButton);
+        QVERIFY(s.guide->text().contains("手动复位"));
+        QTest::mouseClick(s.reset,Qt::LeftButton);
+        QTRY_VERIFY(!m.core.nodes[1].active&&!m.core.nodes[2].active);
+        QCOMPARE(s.scene,Simulator::Away);
+        QCOMPARE(m.core.events.pending(),2);
+        QVERIFY(s.grab().save("away.png"));
+        QTest::mouseClick(s.door,Qt::LeftButton);
+        QTRY_COMPARE(m.core.events.pending(),3);
+        QTest::mouseClick(s.reset,Qt::LeftButton);
+        QTest::qWait(3000);
+        QCOMPARE(m.core.events.pending(),3);
+        QVERIFY(m.core.armed&&!m.core.nodes[2].active);
+        qInfo()<<"T21 queued intrusion, held across heartbeats, manual reset, second intrusion";
     }
     void transition(){
         Monitor m(":memory:",0);Simulator s(m.core.port());

@@ -27,5 +27,6 @@ public:
     void replay(){send(previous);}
 signals:
     void changed();
+    void rejected(QString reason);
     void log(QString text);
 };

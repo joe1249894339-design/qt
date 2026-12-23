@@ -1,6 +1,15 @@
 #pragma once
 #include <QtWidgets>
 namespace ui {
+inline QString dataDir(){
+    auto dir=QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    if(!dir.isEmpty()&&QDir().mkpath(dir)){
+        QTemporaryFile probe(dir+"/write-XXXXXX");
+        if(probe.open())return dir;
+    }
+    auto local=QCoreApplication::applicationDirPath()+"/data/"+QCoreApplication::applicationName();
+    QDir().mkpath(local);return local;
+}
 inline void theme(){
     QApplication::setStyle("Fusion");
     qApp->setStyleSheet(R"(

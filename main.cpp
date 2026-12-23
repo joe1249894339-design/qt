@@ -1,10 +1,10 @@
 #include "monitor.h"
 int main(int argc,char **argv){
     QApplication app(argc,argv);ui::theme();
-    auto path=QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+
     const bool verify=app.arguments().contains("--verify");
-    if(!verify)QDir().mkpath(path);
-    Monitor m(verify?":memory:":path+"/events.db",verify?28662:wire::port);
+
+    Monitor m(verify?":memory:":ui::dataDir()+"/events.db",verify?28662:wire::port);
     if(!verify){
         if(!m.core.port()){
             QMessageBox::warning(nullptr,"监测台无法启动","请先关闭旧版监测台并检查本机端口 28663。");

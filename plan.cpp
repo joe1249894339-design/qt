@@ -52,6 +52,6 @@ void Simulator::paintPlan(QPainter &p){
     if(scene==Leaving)person({160-132*qMin(1.,step/18.),199},green,"主人");
     else if(scene==Door)person({28+132*t,199},red,"入侵者");
     else if(scene==Window)person({371-211*qMax(0.,(t-.41)/.59),67+132*qMin(1.,t/.41)},red,"入侵者");
-    else if(alarm&&pir)person({160,199},red,"疑似入侵");
+    else if((alarm||scene==Held)&&pir)person({160,199},red,"疑似入侵");
     else if(!armed&&scene==Idle)person({266,189},green,"主人");
 }

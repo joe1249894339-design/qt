@@ -4,7 +4,7 @@ int main(int argc,char **argv){
     const bool verify=app.arguments().contains("--verify");
     QString settings;
     if(!verify){
-        auto dir=QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+        auto dir=ui::dataDir();
         QDir().mkpath(dir);settings=dir+"/gateway.ini";
     }
     Simulator s(verify?28662:wire::port,settings);
@@ -19,10 +19,8 @@ int main(int argc,char **argv){
         QTimer poll;
         QObject::connect(&poll,&QTimer::timeout,&s,[&]{
             if(!s.link.online())return;
-            if(s.leave->isEnabled())s.leave->click();
-            if(s.link.armed&&!s.link.active[1]){
-                s.windowIn->click();
-            }else if(s.link.active[1]&&s.link.active[2]){
+            if(s.leave->isEnabled()){s.leave->click();s.windowIn->click();}
+            if(s.link.armed&&s.link.active[1]&&s.link.active[2]){
                 poll.stop();
                 QTimer::singleShot(500,&app,&QCoreApplication::quit);
             }
