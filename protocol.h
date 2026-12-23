@@ -2,7 +2,7 @@
 #include <QtCore>
 #include <QtNetwork>
 namespace wire {
-constexpr quint16 port=28661;
+constexpr quint16 port=28663;
 inline const QStringList ids={"D01","W01","P01"};
 inline const QStringList names={"入户门","客厅窗","玄关人体感应"};
 inline QString now(){return QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm:ss");}

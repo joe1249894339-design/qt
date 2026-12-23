@@ -92,7 +92,7 @@ public:
 
 Simulator::Simulator(quint16 port,QString settings):link(port,settings){
     auto v=page(this,"门窗安防 · 设备模拟器",940,626);
-    status=header(v,"住宅安防模拟器","住宅 01     /     本机网关  "+QString::number(port)+"     /     心跳 2 秒");
+    status=header(v,"住宅安防模拟器","住宅 01     /     V3     /     本机网关  "+QString::number(port)+"     /     心跳 2 秒");
     auto nav=row(v);auto scenes=button("场景演示"),tools=button("设备与报文");
     for(auto b:{scenes,tools}){b->setCheckable(true);nav->addWidget(b);}
     scenes->setChecked(true);nav->addStretch();nav->addWidget(guide=label(""));
