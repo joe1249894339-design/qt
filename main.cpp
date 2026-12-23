@@ -9,7 +9,7 @@ int main(int argc,char **argv){
     Monitor m(dbPath,verify?28662:wire::port);
     if(!verify){
         if(!m.core.port()){
-            QMessageBox::warning(nullptr,"监测台无法启动","请先关闭旧版监测台并检查本机端口 28663。");
+            QMessageBox::warning(nullptr,"监测台无法启动","请先关闭旧版监测台并检查本机端口 28664。");
             return 1;
         }
         auto area=m.screen()->availableGeometry();

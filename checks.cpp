@@ -98,6 +98,10 @@ private slots:
         QTRY_COMPARE(s.scene,Simulator::Leaving);
         QTest::mouseClick(s.door,Qt::LeftButton);
         QCOMPARE(s.queued,Simulator::Door);
+        QVERIFY(!s.windowIn->isEnabled());
+        QTest::mouseClick(s.windowIn,Qt::LeftButton);
+        QCOMPARE(s.queued,Simulator::Door);
+        s.door->click();QCOMPARE(s.queued,Simulator::Idle);
         QTest::mouseClick(s.windowIn,Qt::LeftButton);
         QCOMPARE(s.queued,Simulator::Window);
         QTRY_VERIFY_WITH_TIMEOUT(m.core.armed,9000);
@@ -131,13 +135,43 @@ private slots:
         s.fault->click();s.leave->click();s.motion->click();
         QTRY_VERIFY_WITH_TIMEOUT(s.scene==Simulator::Retry,14000);
         QVERIFY(!m.core.armed&&s.queued==Simulator::Motion);
-        s.windowIn->click();s.leave->click();
+        s.motion->click();s.windowIn->click();s.leave->click();
         QTRY_VERIFY(m.core.armed&&s.link.armed&&s.link.temporaryMode);
         QTRY_COMPARE(m.core.events.pending(),2);
         QVERIFY(s.scene==Simulator::Held&&s.link.active[1]&&s.link.active[2]);
         s.reset->click();QVERIFY(m.core.armed);
         m.core.command(false);QTRY_VERIFY(!s.link.armed&&!m.core.armed);
         qInfo()<<"T22 timeout keeps selection and T23 unwritable config still arms and disarms";
+    }
+    void exclusiveEntry(){
+        Monitor m(":memory:",0);Simulator s(m.core.port());
+        m.show();s.show();QTRY_VERIFY(m.core.nodes[2].online);
+        m.arm->click();QTRY_VERIFY(m.core.armed);
+        int alarms=0;
+        for(int i:{0,1}){
+            auto first=i?s.windowIn:s.door;
+            auto other=i?s.door:s.windowIn;
+            first->click();other->click();
+            QVERIFY(!other->isEnabled());
+            QTRY_COMPARE(s.scene,Simulator::Held);
+            QVERIFY(!s.flip[1-i]->isEnabled());
+            s.flip[1-i]->click();other->click();s.sensor(1-i,true);
+            alarms+=2;QTRY_COMPARE(m.core.events.pending(),alarms);
+            QVERIFY(m.core.nodes[i].active&&!m.core.nodes[1-i].active);
+            QVERIFY(!s.link.active[1-i]);
+            QVERIFY(!m.message->text().contains(wire::names[1-i]));
+            QVERIFY(m.message->text().contains(wire::names[i]));
+            s.reset->click();QTRY_VERIFY(!m.core.nodes[i].active&&!m.core.nodes[2].active);
+            QVERIFY(other->isEnabled());
+        }
+        for(int i:{0,1}){
+            s.flip[i]->click();s.flip[1-i]->click();
+            QTRY_VERIFY(m.core.nodes[i].active);
+            QVERIFY(!m.core.nodes[1-i].active&&!s.link.active[1-i]);
+            s.flip[i]->click();QTRY_VERIFY(!m.core.nodes[i].active);
+        }
+        QCOMPARE(m.core.events.pending(),6);
+        qInfo()<<"T24 both directions exclusive across pages, T25 popup separated and history retained";
     }
     void transition(){
         Monitor m(":memory:",0);Simulator s(m.core.port());
