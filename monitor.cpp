@@ -3,7 +3,7 @@
 using namespace ui;
 Monitor::Monitor(QString path,quint16 port):core(path,port){
     auto v=page(this,"门窗状态监测与家居安防告警系统",1060,705);
-    status=header(v,"家居安防监测台","HOME GUARD     /     住宅 01     /     V3.1     /     TCP  127.0.0.1 : "+QString::number(core.port()));
+    status=header(v,"家居安防监测台","HOME GUARD     /     住宅 01     /     V3.2     /     TCP  127.0.0.1 : "+QString::number(core.port()));
     auto control=row(v);
     control->addWidget(summary=label("","bold"));control->addStretch();
     control->addWidget(lamp);

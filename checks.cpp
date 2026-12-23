@@ -122,6 +122,23 @@ private slots:
         QVERIFY(m.core.armed&&!m.core.nodes[2].active);
         qInfo()<<"T21 queued intrusion, held across heartbeats, manual reset, second intrusion";
     }
+    void storageAndRetry(){
+        QTemporaryDir dir;QVERIFY(dir.isValid());
+        Monitor m(":memory:",0);
+        // A directory in place of an INI file must fail even for an administrator.
+        Simulator s(m.core.port(),dir.path());
+        QTRY_VERIFY(m.core.nodes[2].online);
+        s.fault->click();s.leave->click();s.motion->click();
+        QTRY_VERIFY_WITH_TIMEOUT(s.scene==Simulator::Retry,14000);
+        QVERIFY(!m.core.armed&&s.queued==Simulator::Motion);
+        s.windowIn->click();s.leave->click();
+        QTRY_VERIFY(m.core.armed&&s.link.armed&&s.link.temporaryMode);
+        QTRY_COMPARE(m.core.events.pending(),2);
+        QVERIFY(s.scene==Simulator::Held&&s.link.active[1]&&s.link.active[2]);
+        s.reset->click();QVERIFY(m.core.armed);
+        m.core.command(false);QTRY_VERIFY(!s.link.armed&&!m.core.armed);
+        qInfo()<<"T22 timeout keeps selection and T23 unwritable config still arms and disarms";
+    }
     void transition(){
         Monitor m(":memory:",0);Simulator s(m.core.port());
         QTRY_VERIFY(m.core.nodes[2].online);

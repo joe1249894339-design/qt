@@ -36,6 +36,7 @@ void Simulator::setupTools(QVBoxLayout *v){
 }
 void Simulator::refresh(){
         status->setText(!link.online()?(link.automatic?"等待监测端":"已断开"):(link.armed?"在线   /   已布防":"在线   /   已撤防"));
+        if(link.temporaryMode)status->setText(status->text()+"  ·  仅本次有效");
         power->setText(link.automatic?"断开网关":"连接网关");
         fault->setChecked(link.drop);
         for(auto b:{fault,repeat,bad})b->setEnabled(link.online());
@@ -50,10 +51,10 @@ void Simulator::refresh(){
     bool active=link.active[0]||link.active[1]||link.active[2];
     // 倒计时只负责申请布防。动画结束后保持现场，复位由用户触发。
     if(!online){
-        queued=Idle;
-        if(scene!=Held)scene=armed?Away:Idle;
-    }else if((scene==Waiting||scene==Leaving)&&armed){
-        scene=Away;
+        if(scene==Leaving||scene==Waiting)scene=Retry;
+        else if(scene!=Held&&scene!=Retry)scene=armed?Away:Idle;
+    }else if((scene==Waiting||scene==Leaving||scene==Retry)&&armed){
+        scene=Away;feedback.clear();
         auto next=queued;queued=Idle;
         if(next!=Idle&&ready&&!active){startScene(next);return;}
     }else if(scene==Returning&&!armed){
@@ -64,7 +65,12 @@ void Simulator::refresh(){
 
     const bool departing=scene==Leaving||scene==Waiting;
     const bool moving=scene==Door||scene==Window||scene==Motion;
-    const bool controls=scene==Idle||scene==Away||scene==Held;
+    const bool controls=scene==Idle||scene==Away||scene==Held||scene==Retry;
+    leave->setText(scene==Retry?"重试布防":"主人离家  ·  5 秒布防");
+    for(auto b:{door,windowIn,motion}){
+        bool picked=(b==door&&queued==Door)||(b==windowIn&&queued==Window)||(b==motion&&queued==Motion);
+        b->setStyleSheet(picked?"background:#08796f;color:white;border-color:#08796f":"");
+    }
     leave->setEnabled(online&&!armed&&!departing&&scene!=Returning);
     home->setEnabled(online&&(armed||scene==Leaving)&&scene!=Returning);
     stay->setEnabled(online&&scene!=Returning);
@@ -74,6 +80,7 @@ void Simulator::refresh(){
     QString line;
     if(!online)line="等待监测台连接，请用 Start.cmd 同时启动两端";
     else if(!feedback.isEmpty())line=feedback;
+    else if(scene==Retry)line="主人已离家，尚未布防  ·  请点重试布防";
     else if(departing){
         line=scene==Waiting?"正在申请布防":step<20?"主人正在出门":
             QString("%1 秒后布防").arg(5-(step-20)/10);
@@ -103,7 +110,7 @@ public:
 
 Simulator::Simulator(quint16 port,QString settings):link(port,settings){
     auto v=page(this,"门窗安防 · 设备模拟器",940,626);
-    status=header(v,"住宅安防模拟器","住宅 01     /     V3.1     /     本机网关  "+QString::number(port)+"     /     心跳 2 秒");
+    status=header(v,"住宅安防模拟器","住宅 01     /     V3.2     /     本机网关  "+QString::number(port)+"     /     心跳 2 秒");
     auto nav=row(v);auto scenes=button("场景演示"),tools=button("设备与报文");
     for(auto b:{scenes,tools}){b->setCheckable(true);nav->addWidget(b);}
     scenes->setChecked(true);nav->addStretch();nav->addWidget(guide=label(""));
@@ -134,13 +141,13 @@ Simulator::Simulator(quint16 port,QString settings):link(port,settings){
     auto dv=new QVBoxLayout(devices);dv->setContentsMargins(0,0,0,0);
     setupTools(dv);
     connect(&link,&Gateway::rejected,this,[this](QString reason){
-        queued=Idle;scene=link.armed?Away:Idle;feedback=reason;refresh();
+        scene=link.armed?Away:Retry;feedback=reason;refresh();
     });
     connect(leave,&QPushButton::clicked,this,[this]{
         if(scene==Held||link.active[0]||link.active[1]||link.active[2]){
             feedback="请先手动复位，再模拟离家";refresh();return;
         }
-        if(link.enabled[0]&&link.enabled[1]&&link.enabled[2])startScene(Leaving);
+        if(link.enabled[0]&&link.enabled[1]&&link.enabled[2])startScene(scene==Retry?Waiting:Leaving);
         else{feedback="请先在设备页恢复三个节点的上报";refresh();}
     });
     connect(door,&QPushButton::clicked,this,[this]{choose(Door);});
@@ -149,7 +156,7 @@ Simulator::Simulator(quint16 port,QString settings):link(port,settings){
     connect(reset,&QPushButton::clicked,this,&Simulator::clearScene);
     auto back=[this]{
         if(scene==Waiting){feedback="布防请求已发出，请等应答后再回家";refresh();return;}
-        if(scene==Leaving){clearScene();return;}
+        if(scene==Leaving||scene==Retry){clearScene();return;}
         if(link.armed&&!owner(this))return;
         if(!link.online())return;
         if(link.armed)startScene(Returning);else{feedback=scene==Held?"已在家，清除现场请点手动复位":"当前已在家";refresh();}
@@ -166,7 +173,7 @@ void Simulator::sensor(int i,bool active){
 }
 void Simulator::choose(Scene next){
     feedback.clear();
-    if(scene==Leaving||scene==Waiting)queued=next;
+    if(scene==Leaving||scene==Waiting||scene==Retry)queued=next;
     else if(scene==Returning)feedback="正在撤防，请等待应答";
     else if(scene==Held||link.active[0]||link.active[1]||link.active[2])
         feedback="请先点「手动复位」清除上次现场";
@@ -191,7 +198,7 @@ void Simulator::startScene(Scene next){
     refresh();
 }
 void Simulator::advance(){
-    if(scene==Idle||scene==Away||scene==Held){
+    if(scene==Idle||scene==Away||scene==Held||scene==Retry){
         if(link.armed&&(link.active[0]||link.active[1]||link.active[2]))plan->update();
         return;
     }
@@ -201,8 +208,8 @@ void Simulator::advance(){
         if(step>=70)startScene(Waiting);
     }else if(scene==Waiting||scene==Returning){
         if(step>=45){
-            queued=Idle;scene=link.armed?Away:Idle;
-            feedback=link.armed?"撤防失败，请再点主人回家":"未布防，请检查监测台后再点主人离家";
+            scene=link.armed?Away:Retry;
+            feedback=link.armed?"撤防失败，请再点主人回家":"主人已离家，未收到布防确认  ·  请点重试布防";
         }
     }else{
         if(step==26)sensor(2,true);

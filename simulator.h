@@ -7,7 +7,7 @@ public:
     QPushButton *power,*fault,*repeat,*bad,*flip[3];
     QCheckBox *on[3];
     QLabel *status,*state[3];
-    enum Scene { Idle, Leaving, Door, Window, Motion, Returning, Waiting, Away, Held };
+    enum Scene { Idle, Leaving, Door, Window, Motion, Returning, Waiting, Away, Held, Retry };
     Scene scene=Idle, queued=Idle;
     void choose(Scene next);
     QTimer clock;

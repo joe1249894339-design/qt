@@ -10,6 +10,7 @@ class Gateway:public QObject {
     QByteArray previous;
 public:
     QTcpSocket socket;
+    bool temporaryMode=false;
     bool armed=false,drop=false,automatic=true;
     bool enabled[3]={true,true,true},active[3]={};
     explicit Gateway(quint16 port=wire::port,QString settings={});

@@ -16,7 +16,7 @@ void Simulator::paintPlan(QPainter &p){
     };
     box(10,4,560,39,alarm?QColor("#ffe5e1"):pale,10);
     text(10,10,560,!link.online()?"网关未连接":alarm?"紧急告警   /   疑似入侵":
-         scene==Leaving?"主人离家中":armed?"住宅已布防":"住宅已撤防",alarm?red:ink,17);
+         scene==Retry?"已离家  /  尚未布防":scene==Leaving?"主人离家中":armed?"住宅已布防":"住宅已撤防",alarm?red:ink,17);
     box(69,91,440,214,QColor("#f3f7f8"));
     box(70,93,142,210,QColor("#e0edf2"));
     // 玄关感应区与客厅家具

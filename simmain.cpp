@@ -2,11 +2,9 @@
 int main(int argc,char **argv){
     QApplication app(argc,argv);ui::theme();
     const bool verify=app.arguments().contains("--verify");
-    QString settings;
-    if(!verify){
-        auto dir=ui::dataDir();
-        QDir().mkpath(dir);settings=dir+"/gateway.ini";
-    }
+    auto dir=ui::dataDir();
+    QString settings=dir+(verify?"/check-"+QUuid::createUuid().toString()+".ini":"/gateway.ini");
+    auto cleanup=qScopeGuard([&]{if(verify)QFile::remove(settings);});
     Simulator s(verify?28662:wire::port,settings);
     if(!verify){
         auto area=s.screen()->availableGeometry();
@@ -22,6 +20,10 @@ int main(int argc,char **argv){
             if(s.leave->isEnabled()){s.leave->click();s.windowIn->click();}
             if(s.link.armed&&s.link.active[1]&&s.link.active[2]){
                 poll.stop();
+                QFile saved(settings);
+                if(s.link.temporaryMode||!saved.open(QIODevice::ReadOnly)||!saved.readAll().contains("armed=true")){
+                    QCoreApplication::exit(3);return;
+                }
                 QTimer::singleShot(500,&app,&QCoreApplication::quit);
             }
         });

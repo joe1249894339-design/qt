@@ -4,7 +4,9 @@ int main(int argc,char **argv){
 
     const bool verify=app.arguments().contains("--verify");
 
-    Monitor m(verify?":memory:":ui::dataDir()+"/events.db",verify?28662:wire::port);
+    auto dbPath=ui::dataDir()+(verify?"/check-"+QUuid::createUuid().toString()+".db":"/events.db");
+    auto cleanup=qScopeGuard([&]{if(verify)QFile::remove(dbPath);});
+    Monitor m(dbPath,verify?28662:wire::port);
     if(!verify){
         if(!m.core.port()){
             QMessageBox::warning(nullptr,"监测台无法启动","请先关闭旧版监测台并检查本机端口 28663。");
@@ -16,7 +18,7 @@ int main(int argc,char **argv){
         m.show();
     }
     else{
-        // 独立端口与内存库，不碰用户正在使用的防区或历史记录。
+        // 独立端口与同目录测试库，不碰用户正在使用的防区或历史记录。
         QTimer::singleShot(22000,&app,[]{QCoreApplication::exit(2);});
         QObject::connect(&m.core,&Station::changed,&m,[&]{
             if(!m.core.synced||!m.core.nodes[2].online)return;

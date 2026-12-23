@@ -3,11 +3,13 @@
 namespace ui {
 inline QString dataDir(){
     auto dir=QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    // 临时沙盒目录每次启动都会变化。优先使用应用旁的固定数据目录。
+    auto local=QCoreApplication::applicationDirPath()+"/data/"+QCoreApplication::applicationName();
+    if(dir.contains("#!sandbox.",Qt::CaseInsensitive)&&QDir().mkpath(local))return local;
     if(!dir.isEmpty()&&QDir().mkpath(dir)){
         QTemporaryFile probe(dir+"/write-XXXXXX");
         if(probe.open())return dir;
     }
-    auto local=QCoreApplication::applicationDirPath()+"/data/"+QCoreApplication::applicationName();
     QDir().mkpath(local);return local;
 }
 inline void theme(){

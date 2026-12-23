@@ -1,8 +1,13 @@
 #include "gateway.h"
 Gateway::Gateway(quint16 p,QString settings):config(settings),port(p){
     if(!config.isEmpty()){
-        QSettings store(config,QSettings::IniFormat);
-        armed=store.value("armed",false).toBool();
+        QFile file(config);
+        if(file.open(QIODevice::ReadOnly)){
+            while(!file.atEnd()){
+                auto line=file.readLine().trimmed().toLower();
+                if(line.startsWith("armed="))armed=(line.mid(6)=="true"||line.mid(6)=="1");
+            }
+        }
     }
     connect(&socket,&QTcpSocket::connected,this,[this]{
         input.clear();serial=0;previous.clear();
@@ -26,13 +31,14 @@ Gateway::Gateway(quint16 p,QString settings):config(settings),port(p){
             if(request)for(int i=0;i<3;i++)if(!enabled[i]||active[i]){
                 send(wire::frame("reject","GW",seq,armed));emit rejected("请恢复上报并关闭门窗后重试");return;
             }
+            // 只维护一个布尔值，直接原子替换兼容旧格式的 INI。
+            // 不让持久化失败取消实时布防，界面明确显示本次会话模式。
             if(!config.isEmpty()){
-                QSettings store(config,QSettings::IniFormat);
-                store.setValue("armed",request);store.sync();
-                if(store.status()!=QSettings::NoError){
-                    emit log("保存模式失败，拒绝切换");
-                    send(wire::frame("reject","GW",seq,armed));emit rejected("模式保存失败，请检查配置目录写入权限");return;
-                }
+                QSaveFile file(config);
+                const QByteArray data=request?"[General]\narmed=true\n":"[General]\narmed=false\n";
+                temporaryMode=!file.open(QIODevice::WriteOnly) ||
+                              file.write(data)!=data.size() || !file.commit();
+                if(temporaryMode)emit log("配置未保存，本次切换仍生效  "+file.errorString());
             }
             armed=request;
             send(wire::frame("ack","GW",o["seq"].toInt(),armed));
