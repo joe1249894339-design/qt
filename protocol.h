@@ -31,7 +31,7 @@ inline QJsonObject parse(const QByteArray &raw){
     auto o=QJsonDocument::fromJson(raw).object();
     auto type=o["type"].toString(), id=o["id"].toString();
     const bool sensor=(type=="state"||type=="beat") && ids.contains(id);
-    const bool gateway=(type=="arm"||type=="ack"||type=="sync"||type=="reject"||type=="query"||type=="mode") && id=="GW";
+    const bool gateway=(type=="request"||type=="arm"||type=="ack"||type=="sync"||type=="reject"||type=="query"||type=="mode") && id=="GW";
     if((!sensor&&!gateway) || o["seq"].toInt()<=0 || !o["value"].isBool()
        || !QDateTime::fromString(o["ts"].toString(),"yyyy-MM-dd HH:mm:ss").isValid())return {};
     return o;

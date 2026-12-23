@@ -43,6 +43,54 @@ private slots:
         QCOMPARE(server.pending,0);
     }
     void walkthrough();
+    void scenarios(){
+        Monitor m(":memory:",0);Simulator s(m.core.port());
+        m.show();s.show();QTRY_VERIFY(m.core.nodes[2].online);
+        QVERIFY(!s.door->isEnabled());QVERIFY(s.grab().save("home.png"));
+        s.leave->click();QTRY_VERIFY(m.core.nodes[0].active);
+        s.reset->click();QTRY_VERIFY(!m.core.nodes[0].active);
+        QCOMPARE(s.scene,Simulator::Idle);QVERIFY(!m.core.armed);
+        s.leave->click();QTRY_VERIFY(s.step>=22);
+        QVERIFY(!m.core.armed);QVERIFY(s.grab().save("leaving.png"));
+        QTRY_VERIFY_WITH_TIMEOUT(m.core.armed,7000);
+        QCOMPARE(m.core.events.pending(),0);qInfo()<<"T16 exit, cancel, countdown and arm without false alarm";
+        int n=0;
+        for(int i=0;i<2;i++){
+            auto b=i?s.windowIn:s.door;
+            QVERIFY(b->isEnabled());b->click();QTRY_COMPARE(m.core.events.pending(),n+1);
+            QVERIFY(m.core.nodes[i].active&&!m.core.nodes[2].active);
+            QTest::qWait(850);QVERIFY(s.grab().save(i?"climb.png":"door.png"));
+            QTRY_COMPARE(m.core.events.pending(),n+2);n+=2;
+            QVERIFY(m.core.nodes[2].active&&m.pulse.isActive()&&m.alert->isVisible());
+            QVERIFY(m.message->text().contains(wire::names[i]));
+            QVERIFY(m.message->text().contains("玄关"));
+            if(i){QVERIFY(s.grab().save("intrusion.png"));QVERIFY(m.alert->grab().save("warning.png"));}
+            m.alert->findChild<QPushButton*>()->click();
+            QVERIFY(!m.pulse.isActive());s.reset->click();
+            QTRY_VERIFY(!m.core.nodes[i].active&&!m.core.nodes[2].active);
+            QCOMPARE(m.core.events.pending(),n);QVERIFY(m.core.armed);
+        }
+        qInfo()<<"T17 door and T18 window each precede motion; reset preserves records";
+        s.motion->click();QTRY_COMPARE(m.core.events.pending(),5);
+        QVERIFY(!m.core.nodes[0].active&&!m.core.nodes[1].active);
+        qInfo()<<"T19 motion with both entrances closed";
+        s.reset->click();
+        QTimer::singleShot(50,[]{
+            auto pin=qobject_cast<QInputDialog*>(QApplication::activeModalWidget());
+            if(pin){pin->setTextValue("0000");pin->accept();}
+            QTimer::singleShot(50,[]{if(auto w=QApplication::activeModalWidget())w->close();});
+        });
+        s.home->click();QVERIFY(m.core.armed&&s.link.armed);
+        QTimer::singleShot(50,[]{
+            auto pin=qobject_cast<QInputDialog*>(QApplication::activeModalWidget());
+            if(pin){pin->setTextValue("2468");pin->accept();}
+        });
+        s.home->click();QTRY_VERIFY(!m.core.armed&&!s.link.armed);
+        QCOMPARE(m.core.events.pending(),5);
+        for(int i=0;i<5;i++){m.table->selectRow(0);m.ack->click();}
+        QCOMPARE(m.core.events.pending(),0);QVERIFY(!m.alert->isVisible()&&!m.pulse.isActive());
+        qInfo()<<"T20 wrong PIN blocked; correct PIN disarms; confirmation clears alert";
+    }
     void transition(){
         Monitor m(":memory:",0);Simulator s(m.core.port());
         QTRY_VERIFY(m.core.nodes[2].online);
@@ -53,7 +101,7 @@ private slots:
         qInfo()<<"T10 rejected arm with concurrent window opening";
         s.flip[1]->click();QTRY_VERIFY(!m.core.nodes[1].active);
         m.arm->click();QTRY_VERIFY(m.core.armed);
-        s.fault->click();m.disarm->click();
+        s.fault->click();m.core.command(false);
         QTRY_VERIFY_WITH_TIMEOUT(m.core.notice.contains("核对实际"),5500);
         QVERIFY(m.core.armed&&m.core.synced);
         QCOMPARE(m.core.events.pending(),0);
@@ -72,7 +120,7 @@ private slots:
             Simulator s(m.core.port(),file);QTRY_VERIFY(m.core.nodes[2].online);
             QVERIFY(m.core.armed&&s.link.armed);s.flip[1]->click();
             QTRY_COMPARE(m.core.events.pending(),2);
-            m.disarm->click();QTRY_VERIFY(!m.core.armed);
+            m.core.command(false);QTRY_VERIFY(!m.core.armed);
         }
         QTRY_VERIFY(!m.core.peer);
         Simulator fresh(m.core.port(),file);QTRY_VERIFY(m.core.synced);
@@ -147,7 +195,7 @@ void Checks::walkthrough(){
     QCOMPARE(m.today,3);QVERIFY(m.lamp->text().contains("亮"));
     QVERIFY(m.grab().save("trend.png"));m.stats->click();
     qInfo()<<"T15 trend totals: urgent=2 offline=1, pending lamp on";
-    m.disarm->click();QTRY_VERIFY(!m.core.armed);
+    m.core.command(false);QTRY_VERIFY(!m.core.armed);
     s.fault->click();m.arm->click();
     QTRY_VERIFY_WITH_TIMEOUT(m.log->toPlainText().contains("应答超时"),4500);
     QTRY_VERIFY(m.core.synced && m.core.nodes[2].online && m.core.notice.contains("核对实际"));

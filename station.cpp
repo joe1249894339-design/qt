@@ -73,6 +73,7 @@ void Station::receive(QByteArray raw){
     auto type=o["type"].toString(),id=o["id"].toString();
     const int seq=o["seq"].toInt();
     const bool v=o["value"].toBool();
+    if(type=="request"){command(v);return;}
     if(type=="arm"){emit log("拒绝非法报文");return;}
     if(id=="GW"){
         const bool accept=(type=="sync"&&!synced&&!query) ||

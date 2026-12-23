@@ -9,7 +9,12 @@ Monitor::Monitor(QString path,quint16 port):core(path,port){
     control->addWidget(lamp);
     sound->setChecked(QCoreApplication::applicationName()=="HomeGuard"&&!qApp->arguments().contains("--verify"));
     control->addWidget(sound);
-    connect(&core,&Station::alarmRaised,this,[this]{if(sound->isChecked())QApplication::beep();});
+    connect(&core,&Station::alarmRaised,this,&Monitor::warn);
+    connect(&pulse,&QTimer::timeout,this,[this]{
+        if(sound->isChecked())QApplication::beep();
+        lamp->setStyleSheet(lamp->styleSheet().contains("#b91c1c")?
+            "color:#ba520c;font-weight:bold":"color:#b91c1c;background:#ffe1dc;font-weight:bold");
+    });
     control->addWidget(note=label("","hint"));
     control->addWidget(arm);control->addWidget(disarm);
     auto cards=row(v);
@@ -36,7 +41,7 @@ Monitor::Monitor(QString path,quint16 port):core(path,port){
     auto dayTimer=new QTimer(this);
     connect(dayTimer,&QTimer::timeout,this,[this]{counts();refresh();});dayTimer->start(60000);
     connect(arm,&QPushButton::clicked,this,[this]{core.command(true);});
-    connect(disarm,&QPushButton::clicked,this,[this]{core.command(false);});
+    connect(disarm,&QPushButton::clicked,this,[this]{if(ui::owner(this))core.command(false);});
     connect(&core,&Station::log,log,&QPlainTextEdit::appendPlainText);
     connect(&core,&Station::changed,this,&Monitor::refresh);
     connect(&core,&Station::history,this,&Monitor::reload);
@@ -55,6 +60,7 @@ void Monitor::refresh(){
         times[i]->setText(QString(n.online?"在线    最近上报  ":"未连接    最后上报  ")+n.stamp);
     }
     int pending=core.events.pending();
+    if(pending==0&&pulse.isActive()){pulse.stop();alert->hide();triggers.clear();}
     lamp->setText(pending>0?"●  模拟灯亮":pending==0?"○  模拟灯灭":"灯状态未知");
     lamp->setStyleSheet(pending>0?"color:#bb520c;font-weight:bold":"color:#617888");
     summary->setText(QString("在线  %1 / 3    今日告警  %2    待确认  %3").arg(online)
@@ -66,4 +72,39 @@ void Monitor::counts(){
     q.addBindValue(QDate::currentDate().toString(Qt::ISODate));
     today=q.exec()&&q.next()?q.value(0).toInt():-1;
     if(stack->currentIndex()==2)static_cast<Trend*>(stack->widget(2))->load(core.events.db);
+}
+
+void Monitor::warn(QString detail){
+    if(sound->isChecked())QApplication::beep();
+    if(detail.contains("离线")||qApp->arguments().contains("--verify"))return;
+    if(!alert){
+        alert=new QDialog(this,Qt::Dialog|Qt::WindowStaysOnTopHint);
+        alert->setWindowTitle("住宅 01 · 紧急告警");
+        alert->setAttribute(Qt::WA_ShowWithoutActivating);
+        auto v=new QVBoxLayout(alert);v->setContentsMargins(22,18,22,18);
+        auto title=label("疑似入侵，请核查现场");
+        title->setStyleSheet("color:#bc3434;font-size:21px;font-weight:bold");
+        v->addWidget(title);v->addWidget(message=label(""));
+        v->addWidget(label("消音后仍需在事件列表中确认告警。","hint"));
+        auto mute=button("消音并查看待确认记录",true);v->addWidget(mute);
+        connect(mute,&QPushButton::clicked,this,[this]{
+            alert->close();
+            if(stack->currentIndex()==1)logs->click();
+            if(stack->currentIndex()==2)stats->click();
+            search->clear();node->setCurrentIndex(0);filter->setCurrentIndex(1);
+            if(model.rowCount())table->selectRow(0);
+            showNormal();raise();activateWindow();
+        });
+        connect(alert,&QDialog::finished,this,[this]{pulse.stop();triggers.clear();refresh();});
+    }
+    triggers<<QTime::currentTime().toString("HH:mm:ss   ")+detail;
+    while(triggers.size()>3)triggers.removeFirst();
+    message->setText(triggers.join('\n'));
+    alert->adjustSize();
+    if(!alert->isVisible()){
+        auto rect=screen()->availableGeometry();
+        alert->move(rect.right()-alert->width()-24,rect.bottom()-alert->height()-48);
+        alert->show();
+    }
+    pulse.start(1200);
 }

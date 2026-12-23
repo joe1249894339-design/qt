@@ -23,6 +23,7 @@ public:
         if(!enabled[i]||!online())return;
         previous=wire::frame(type,wire::ids[i],++serial,active[i]);send(previous);
     }
+    void requestMode(bool on){send(wire::frame("request","GW",++serial,on));}
     void replay(){send(previous);}
 signals:
     void changed();

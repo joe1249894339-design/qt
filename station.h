@@ -35,11 +35,11 @@ public:
     void record(QString id,QString detail,bool alarm=false){
         if(!events.add(id,detail,alarm))notice="写入失败  "+events.error;
         emit history();
-        if(alarm)emit alarmRaised();
+        if(alarm)emit alarmRaised(detail);
     }
 signals:
     void log(QString message);
     void changed();
     void history();
-    void alarmRaised();
+    void alarmRaised(QString detail);
 };

@@ -26,6 +26,12 @@ inline void theme(){
     QCheckBox {spacing:6px}
     )");
 }
+inline bool owner(QWidget *parent){
+    bool ok=false;
+    auto pin=QInputDialog::getText(parent,"主人回家 · 模拟验证","输入演示 PIN（2468）后撤防",QLineEdit::Password,"",&ok);
+    if(ok&&pin!="2468")QMessageBox::warning(parent,"验证失败","演示 PIN 错误，仍保持布防。");
+    return ok&&pin=="2468";
+}
 inline QLabel* label(QString text,QString role=""){
     auto l=new QLabel(text);l->setObjectName(role);return l;
 }
