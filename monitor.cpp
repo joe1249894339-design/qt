@@ -3,7 +3,7 @@
 using namespace ui;
 Monitor::Monitor(QString path,quint16 port):core(path,port){
     auto v=page(this,"门窗状态监测与家居安防告警系统",1060,705);
-    status=header(v,"家居安防监测台","HOME GUARD     /     住宅 01     /     V3.4     /     TCP  127.0.0.1 : "+QString::number(core.port()));
+    status=header(v,"家居安防监测台","HOME GUARD     /     住宅 01     /     V3.5     /     TCP  127.0.0.1 : "+QString::number(core.port()));
     auto control=row(v);
     control->addWidget(summary=label("","bold"));control->addStretch();
     control->addWidget(lamp);
@@ -62,7 +62,7 @@ void Monitor::refresh(){
     // 所有节点恢复后，下一次弹窗从新一轮触发开始，历史和待确认数不变。
     if(!core.nodes[0].active&&!core.nodes[1].active&&!core.nodes[2].active)triggers.clear();
     int pending=core.events.pending();
-    if(pending==0&&pulse.isActive()){pulse.stop();alert->hide();triggers.clear();}
+    if(pulse.isActive()&&core.events.pending(true)==0){pulse.stop();alert->hide();triggers.clear();}
     lamp->setText(pending>0?"●  模拟灯亮":pending==0?"○  模拟灯灭":"灯状态未知");
     lamp->setStyleSheet(pending>0?"color:#bb520c;font-weight:bold":"color:#617888");
     summary->setText(QString("在线  %1 / 3    今日告警  %2    待确认  %3").arg(online)

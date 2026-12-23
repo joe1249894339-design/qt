@@ -17,16 +17,21 @@ public:
                    "eid INTEGER PRIMARY KEY,stamp TEXT NOT NULL,node TEXT NOT NULL,"
                    "detail TEXT NOT NULL,alarm INTEGER NOT NULL,confirmed TEXT)"))
             error=q.lastError().text();
+        if(error.isEmpty()&&!db.record("events").contains("source_key")&&
+           !q.exec("ALTER TABLE events ADD COLUMN source_key TEXT"))error=q.lastError().text();
+        if(error.isEmpty()&&!q.exec("CREATE UNIQUE INDEX IF NOT EXISTS event_source ON events(source_key)"))
+            error=q.lastError().text();
         if(error.isEmpty()&&!q.exec("CREATE INDEX IF NOT EXISTS event_pending ON events(alarm,confirmed)"))
             error=q.lastError().text();
     }
     ~Events(){db.close();db={};QSqlDatabase::removeDatabase(connection);}
-    bool add(QString id,QString detail,bool alarm=false){
+    bool add(QString id,QString detail,bool alarm=false,QString key={},QString stamp={},bool *inserted=nullptr){
         QSqlQuery q(db);
-        q.prepare("INSERT INTO events(stamp,node,detail,alarm) VALUES(?,?,?,?)");
-        q.addBindValue(wire::now());q.addBindValue(id);
+        q.prepare("INSERT INTO events(stamp,node,detail,alarm,source_key) VALUES(?,?,?,?,?) ON CONFLICT(source_key) DO NOTHING");
+        q.addBindValue(stamp.isEmpty()?wire::now():stamp);q.addBindValue(id);
         q.addBindValue(detail);q.addBindValue(int(alarm));
-        if(q.exec())return true;
+        q.addBindValue(key.isEmpty()?QVariant():QVariant(key));
+        if(q.exec()){if(inserted)*inserted=q.numRowsAffected()==1;return true;}
         error=q.lastError().text();return false;
     }
     bool confirm(int eid){
@@ -36,8 +41,10 @@ public:
         if(!q.exec()){error=q.lastError().text();return false;}
         return q.numRowsAffected()==1;
     }
-    int pending()const{
-        QSqlQuery q("SELECT count(*) FROM events WHERE alarm=1 AND confirmed IS NULL",db);
+    int pending(bool urgentOnly=false)const{
+        QString sql="SELECT count(*) FROM events WHERE alarm=1 AND confirmed IS NULL";
+        if(urgentOnly)sql+=" AND detail NOT LIKE '%离线'";
+        QSqlQuery q(sql,db);
         return q.next()?q.value(0).toInt():-1;
     }
 };
