@@ -17,8 +17,8 @@ int main(int argc,char **argv){
         QTimer poll;
         QObject::connect(&poll,&QTimer::timeout,&s,[&]{
             if(!s.link.online())return;
-            if(s.leave->isEnabled()){s.leave->click();s.windowIn->click();}
-            if(s.link.armed&&s.link.active[1]&&s.link.active[2]){
+            if(s.leave->isEnabled()){s.leave->click();s.both->click();}
+            if(s.link.armed&&s.link.active[0]&&s.link.active[1]&&s.link.active[2]){
                 poll.stop();
                 QFile saved(settings);
                 if(s.link.temporaryMode||!saved.open(QIODevice::ReadOnly)||!saved.readAll().contains("armed=true")){

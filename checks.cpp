@@ -98,11 +98,10 @@ private slots:
         QTRY_COMPARE(s.scene,Simulator::Leaving);
         QTest::mouseClick(s.door,Qt::LeftButton);
         QCOMPARE(s.queued,Simulator::Door);
-        QVERIFY(!s.windowIn->isEnabled());
+        QVERIFY(s.windowIn->isEnabled());
         QTest::mouseClick(s.windowIn,Qt::LeftButton);
-        QCOMPARE(s.queued,Simulator::Door);
-        s.door->click();QCOMPARE(s.queued,Simulator::Idle);
-        QTest::mouseClick(s.windowIn,Qt::LeftButton);
+        QCOMPARE(s.queued,Simulator::Both);
+        s.door->click();
         QCOMPARE(s.queued,Simulator::Window);
         QTRY_VERIFY_WITH_TIMEOUT(m.core.armed,9000);
         QTRY_COMPARE(m.core.events.pending(),2);
@@ -111,8 +110,8 @@ private slots:
         QVERIFY(s.link.armed&&s.link.active[1]&&s.link.active[2]);
         QVERIFY(s.home->isEnabled()&&s.reset->isEnabled());
         QVERIFY(s.grab().save("held.png"));
-        QTest::mouseClick(s.door,Qt::LeftButton);
-        QVERIFY(s.guide->text().contains("手动复位"));
+        QVERIFY(s.door->isEnabled());
+        QVERIFY(!s.windowIn->isEnabled());
         QTest::mouseClick(s.reset,Qt::LeftButton);
         QTRY_VERIFY(!m.core.nodes[1].active&&!m.core.nodes[2].active);
         QCOMPARE(s.scene,Simulator::Away);
@@ -143,35 +142,41 @@ private slots:
         m.core.command(false);QTRY_VERIFY(!s.link.armed&&!m.core.armed);
         qInfo()<<"T22 timeout keeps selection and T23 unwritable config still arms and disarms";
     }
-    void exclusiveEntry(){
+    void simultaneousEntry(){
         Monitor m(":memory:",0);Simulator s(m.core.port());
         m.show();s.show();QTRY_VERIFY(m.core.nodes[2].online);
         m.arm->click();QTRY_VERIFY(m.core.armed);
         int alarms=0;
-        for(int i:{0,1}){
-            auto first=i?s.windowIn:s.door;
-            auto other=i?s.door:s.windowIn;
-            first->click();other->click();
-            QVERIFY(!other->isEnabled());
+        for(int i:{0,1,2}){
+            if(i==0)s.both->click();
+            else{
+                auto first=i==1?s.door:s.windowIn;
+                auto other=i==1?s.windowIn:s.door;
+                first->click();QTRY_VERIFY(s.route[i-1]>=6);
+                int before=s.route[i-1];QVERIFY(other->isEnabled());other->click();
+                QCOMPARE(s.route[i-1],before);QCOMPARE(s.route[2-i],0);
+            }
+            QTRY_VERIFY(m.core.nodes[0].active&&m.core.nodes[1].active);
+            QCOMPARE(m.core.events.pending(),alarms+2);
+            if(!i){
+                QCOMPARE(s.route[0],s.route[1]);QTRY_VERIFY(s.route[0]>=14);
+                QVERIFY(s.grab().save("both.png"));
+            }
             QTRY_COMPARE(s.scene,Simulator::Held);
-            QVERIFY(!s.flip[1-i]->isEnabled());
-            s.flip[1-i]->click();other->click();s.sensor(1-i,true);
-            alarms+=2;QTRY_COMPARE(m.core.events.pending(),alarms);
-            QVERIFY(m.core.nodes[i].active&&!m.core.nodes[1-i].active);
-            QVERIFY(!s.link.active[1-i]);
-            QVERIFY(!m.message->text().contains(wire::names[1-i]));
-            QVERIFY(m.message->text().contains(wire::names[i]));
-            s.reset->click();QTRY_VERIFY(!m.core.nodes[i].active&&!m.core.nodes[2].active);
-            QVERIFY(other->isEnabled());
+            alarms+=3;QTRY_COMPARE(m.core.events.pending(),alarms);
+            for(const auto &name:wire::names)QVERIFY(m.message->text().contains(name));
+            if(!i)QVERIFY(m.alert->grab().save("combined.png"));
+            s.reset->click();QTRY_VERIFY(!m.core.nodes[0].active&&!m.core.nodes[1].active&&!m.core.nodes[2].active);
+            QVERIFY(s.both->isEnabled()&&m.core.armed);
         }
-        for(int i:{0,1}){
-            s.flip[i]->click();s.flip[1-i]->click();
-            QTRY_VERIFY(m.core.nodes[i].active);
-            QVERIFY(!m.core.nodes[1-i].active&&!s.link.active[1-i]);
-            s.flip[i]->click();QTRY_VERIFY(!m.core.nodes[i].active);
-        }
-        QCOMPARE(m.core.events.pending(),6);
-        qInfo()<<"T24 both directions exclusive across pages, T25 popup separated and history retained";
+        s.flip[0]->click();s.flip[1]->click();
+        QTRY_VERIFY(m.core.nodes[0].active&&m.core.nodes[1].active);
+        QCOMPARE(m.core.events.pending(),11);
+        QVERIFY(!m.message->text().contains("玄关"));
+        s.reset->click();s.both->click();s.reset->click();
+        QTest::qWait(2900);QCOMPARE(m.core.events.pending(),13);
+        QVERIFY(!m.core.nodes[2].active);
+        qInfo()<<"T24 simultaneous and staggered routes; T25 both manual sensors, shared PIR and reset";
     }
     void transition(){
         Monitor m(":memory:",0);Simulator s(m.core.port());

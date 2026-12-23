@@ -9,7 +9,7 @@ int main(int argc,char **argv){
     Monitor m(dbPath,verify?28662:wire::port);
     if(!verify){
         if(!m.core.port()){
-            QMessageBox::warning(nullptr,"监测台无法启动","请先关闭旧版监测台并检查本机端口 28664。");
+            QMessageBox::warning(nullptr,"监测台无法启动","请先关闭旧版监测台并检查本机端口 28665。");
             return 1;
         }
         auto area=m.screen()->availableGeometry();
@@ -22,7 +22,7 @@ int main(int argc,char **argv){
         QTimer::singleShot(22000,&app,[]{QCoreApplication::exit(2);});
         QObject::connect(&m.core,&Station::changed,&m,[&]{
             if(!m.core.synced||!m.core.nodes[2].online)return;
-            if(m.core.armed&&m.core.events.pending()==2&&m.core.nodes[1].active&&m.core.nodes[2].active)
+            if(m.core.armed&&m.core.events.pending()==3&&m.core.nodes[0].active&&m.core.nodes[1].active&&m.core.nodes[2].active)
                 QTimer::singleShot(200,&app,&QCoreApplication::quit);
         });
     }

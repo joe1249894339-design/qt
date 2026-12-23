@@ -48,10 +48,16 @@ void Simulator::paintPlan(QPainter &p){
         p.drawEllipse(QPoint(0,-5),4,4);p.drawRoundedRect(QRect(-7,1,14,8),4,4);
         text(-40,16,80,name,color,13);p.restore();
     };
-    double t=qMin(1.,step/26.);
     if(scene==Leaving)person({160-132*qMin(1.,step/18.),199},green,"主人");
-    else if(scene==Door)person({28+132*t,199},red,"入侵者");
-    else if(scene==Window)person({371-211*qMax(0.,(t-.41)/.59),67+132*qMin(1.,t/.41)},red,"入侵者");
-    else if((alarm||scene==Held)&&pir)person({160,199},red,"疑似入侵");
+    else if(route[0]>=0||route[1]>=0){
+        if(route[0]>=0){
+            const double t=route[0]/26.;
+            person({28+90*t,199},red,"撬门");
+        }
+        if(route[1]>=0){
+            const double t=route[1]/26.;
+            person({371-177*qMax(0.,(t-.41)/.59),67+132*qMin(1.,t/.41)},QColor("#ac3729"),"翻窗");
+        }
+    }else if((alarm||scene==Held)&&pir)person({160,199},red,"疑似入侵");
     else if(!armed&&scene==Idle)person({266,189},green,"主人");
 }

@@ -52,7 +52,7 @@ void Simulator::refresh(){
     // 倒计时只负责申请布防。动画结束后保持现场，复位由用户触发。
     if(!online){
         if(scene==Leaving||scene==Waiting)scene=Retry;
-        else if(scene==Door||scene==Window||scene==Motion)scene=Held;
+        else if(scene==Door||scene==Window||scene==Both||scene==Motion)scene=Held;
         else if(scene!=Held&&scene!=Retry)scene=armed?Away:Idle;
     }else if((scene==Waiting||scene==Leaving||scene==Retry)&&armed){
         scene=Away;feedback.clear();
@@ -62,18 +62,23 @@ void Simulator::refresh(){
         scene=active?Held:Idle;
     }else if(scene==Idle&&armed)scene=Away;
     else if(scene==Away&&!armed)scene=Idle;
-    else if((scene==Door||scene==Window||scene==Motion)&&!armed)scene=Held;
+    else if((scene==Door||scene==Window||scene==Both||scene==Motion)&&!armed)scene=Held;
 
     const bool departing=scene==Leaving||scene==Waiting;
-    const bool moving=scene==Door||scene==Window||scene==Motion;
+    const bool moving=scene==Door||scene==Window||scene==Both||scene==Motion;
     const bool controls=scene==Idle||scene==Away||scene==Held||scene==Retry;
     leave->setText(scene==Retry?"重试布防":"主人离家  ·  5 秒布防");
-    for(auto b:{door,windowIn,motion}){
-        bool picked=(b==door&&queued==Door)||(b==windowIn&&queued==Window)||(b==motion&&queued==Motion);
-        const bool locked=moving||scene==Held||scene==Returning||
-                          (!departing&&scene!=Retry&&active);
-        b->setEnabled(online&&!locked&&(queued==Idle||picked));
-        b->setToolTip(locked?"请先手动复位":picked?"再点一次取消预选":"");
+    const bool selecting=departing||scene==Retry;
+    for(auto b:{door,windowIn,both,motion}){
+        bool picked=(b==door&&(queued==Door||queued==Both))||
+                    (b==windowIn&&(queued==Window||queued==Both))||
+                    (b==both&&queued==Both)||(b==motion&&queued==Motion);
+        const bool busy=moving||scene==Held||active;
+        const bool addDoor=b==door&&route[1]>=0&&route[0]<0&&!link.active[0];
+        const bool addWindow=b==windowIn&&route[0]>=0&&route[1]<0&&!link.active[1];
+        b->setEnabled(online&&scene!=Returning&&
+            (selecting||!busy||(armed&&(addDoor||addWindow))));
+        b->setToolTip(picked?"再点一次取消预选":"");
         b->setStyleSheet(picked?"background:#08796f;color:white;border-color:#08796f":"");
     }
     leave->setEnabled(online&&!armed&&!departing&&scene!=Returning);
@@ -81,9 +86,8 @@ void Simulator::refresh(){
     stay->setEnabled(online&&scene!=Returning);
     reset->setEnabled(true);
     for(int i=0;i<3;i++){
-        const bool otherOpen=i<2&&link.armed&&link.active[1-i];
-        flip[i]->setEnabled(controls&&scene!=Held&&!otherOpen&&queued==Idle);
-        flip[i]->setToolTip(scene==Held?"请先手动复位":otherOpen?"请先关闭另一入口":"");
+        flip[i]->setEnabled(controls&&scene!=Held&&queued==Idle);
+        flip[i]->setToolTip(scene==Held?"请先手动复位":"");
         on[i]->setEnabled(controls);
     }
     QString line;
@@ -93,10 +97,12 @@ void Simulator::refresh(){
     else if(departing){
         line=scene==Waiting?"正在申请布防":step<20?"主人正在出门":
             QString("%1 秒后布防").arg(5-(step-20)/10);
-        line+=queued==Idle?"  ·  可预选入侵方式":"  ·  已选"+QString(queued==Door?"撬门":queued==Window?"翻窗":"室内活动");
+        line+=queued==Idle?"  ·  可预选入侵方式":"  ·  已选"+QString(queued==Both?"撬门和翻窗":queued==Door?"撬门":queued==Window?"翻窗":"室内活动");
         if(queued!=Idle)line+="，再点取消";
     }else if(scene==Returning)line="正在申请撤防";
     else if(!ready)line="部分传感器已停报，请在设备页恢复上报";
+    else if(armed&&route[0]>=0&&route[1]>=0)line="撬门与翻窗同时发生  ·  手动复位可清除现场";
+    else if(armed&&(route[0]>=0||route[1]>=0))line=route[0]>=0?"撬门已触发  ·  可追加翻窗或手动复位":"翻窗已触发  ·  可追加撬门或手动复位";
     else if(moving)line="正在模拟入侵  ·  现场将保留至手动复位";
     else if(scene==Held||active)line=armed?"现场已保留  ·  点「手动复位」再试其他场景":"已撤防  ·  点「手动复位」清除现场";
     else if(armed)line="主人已离家  ·  请选择入侵方式或点击主人回家";
@@ -120,7 +126,7 @@ public:
 
 Simulator::Simulator(quint16 port,QString settings):link(port,settings){
     auto v=page(this,"门窗安防 · 设备模拟器",940,626);
-    status=header(v,"住宅安防模拟器","住宅 01     /     V3.3     /     本机网关  "+QString::number(port)+"     /     心跳 2 秒");
+    status=header(v,"住宅安防模拟器","住宅 01     /     V3.4     /     本机网关  "+QString::number(port)+"     /     心跳 2 秒");
     auto nav=row(v);auto scenes=button("场景演示"),tools=button("设备与报文");
     for(auto b:{scenes,tools}){b->setCheckable(true);nav->addWidget(b);}
     scenes->setChecked(true);nav->addStretch();nav->addWidget(guide=label(""));
@@ -137,12 +143,13 @@ Simulator::Simulator(quint16 port,QString settings):link(port,settings){
     auto hint=label("绿点为主人，红点为模拟入侵者。传感器只判断开关和活动。","hint");
     hint->setAlignment(Qt::AlignCenter);mv->addWidget(hint);
     auto side=new QFrame;side->setObjectName("box");side->setFixedWidth(236);layout->addWidget(side);
-    auto sv=new QVBoxLayout(side);sv->setContentsMargins(16,14,16,14);sv->setSpacing(8);
+    auto sv=new QVBoxLayout(side);sv->setContentsMargins(16,14,16,14);sv->setSpacing(6);
     sv->addWidget(label("01   主人状态","bold"));
     sv->addWidget(leave=button("主人离家  ·  5 秒布防",true));
     auto pair=row(sv);pair->addWidget(stay=button("主人在家"));pair->addWidget(home=button("主人回家"));
     sv->addWidget(label("撤防演示 PIN   2468","hint"));sv->addStretch();
     sv->addWidget(label("02   入侵演示","bold"));
+    sv->addWidget(both=button("撬门和翻窗同时发生",true));
     sv->addWidget(door=button("小偷撬门入侵"));
     sv->addWidget(windowIn=button("小偷翻窗入侵"));
     sv->addWidget(motion=button("室内异常活动"));
@@ -160,6 +167,7 @@ Simulator::Simulator(quint16 port,QString settings):link(port,settings){
         if(link.enabled[0]&&link.enabled[1]&&link.enabled[2])startScene(scene==Retry?Waiting:Leaving);
         else{feedback="请先在设备页恢复三个节点的上报";refresh();}
     });
+    connect(both,&QPushButton::clicked,this,[this]{choose(Both);});
     connect(door,&QPushButton::clicked,this,[this]{choose(Door);});
     connect(windowIn,&QPushButton::clicked,this,[this]{choose(Window);});
     connect(motion,&QPushButton::clicked,this,[this]{choose(Motion);});
@@ -178,40 +186,44 @@ Simulator::Simulator(quint16 port,QString settings):link(port,settings){
     refresh();link.start();
 }
 void Simulator::sensor(int i,bool active){
-    // 两个页面共用同一入口。仅约束模拟器，监测台仍接收全部真实上报。
-    if(active&&i<2&&link.armed&&link.active[1-i])return;
     if(active==link.active[i])return;
     link.active[i]=active;link.report(i);
 }
 void Simulator::choose(Scene next){
     feedback.clear();
     if(scene==Leaving||scene==Waiting||scene==Retry){
-        if(queued==Idle)queued=next;
-        else if(queued==next)queued=Idle;
-    }
-    else if(scene==Returning)feedback="正在撤防，请等待应答";
-    else if(scene==Held||link.active[0]||link.active[1]||link.active[2])
-        feedback="请先点「手动复位」清除上次现场";
+        if(queued==next)queued=Idle;
+        else if(queued==Both&&next==Door)queued=Window;
+        else if(queued==Both&&next==Window)queued=Door;
+        else if((queued==Window&&next==Door)||(queued==Door&&next==Window))queued=Both;
+        else queued=next;
+    }else if(scene==Returning)feedback="正在撤防，请等待应答";
     else if(!link.armed)feedback="请先点「主人离家」，倒计时内可选入侵方式";
     else if(link.enabled[0]&&link.enabled[1]&&link.enabled[2]){startScene(next);return;}
     else feedback="请先在设备页恢复三个节点的上报";
     refresh();
 }
 void Simulator::clearScene(){
+    route[0]=route[1]=-1;
     queued=Idle;feedback.clear();
     if(scene!=Waiting&&scene!=Returning){scene=link.armed?Away:Idle;step=0;}
     for(int i=0;i<3;i++)sensor(i,false);
     refresh();
 }
 void Simulator::startScene(Scene next){
-    if(next==Door||next==Window||next==Motion){
-        if(scene!=Away||!link.armed||link.active[0]||link.active[1]||link.active[2])return;
+    if(next==Door||next==Window||next==Both||next==Motion){
+        const bool extra=(next==Door&&route[1]>=0&&route[0]<0)||
+                         (next==Window&&route[0]>=0&&route[1]<0);
+        if(!link.armed||scene==Returning)return;
+        if(!extra&&(scene!=Away||link.active[0]||link.active[1]||link.active[2]))return;
+        if(next==Door||next==Both){route[0]=0;sensor(0,true);}
+        if(next==Window||next==Both){route[1]=0;sensor(1,true);}
+        if(route[0]>=0&&route[1]>=0)next=Both;
     }
     scene=next;step=0;feedback.clear();
     if(next==Returning)link.requestMode(false);
     if(next==Waiting)link.requestMode(true);
     if(next==Leaving){sensor(2,true);sensor(0,true);}
-    if(next==Door||next==Window)sensor(next==Door?0:1,true);
     if(next==Motion)sensor(2,true);
     refresh();
 }
@@ -230,8 +242,13 @@ void Simulator::advance(){
             feedback=link.armed?"撤防失败，请再点主人回家":"主人已离家，未收到布防确认  ·  请点重试布防";
         }
     }else{
-        if(step==26)sensor(2,true);
-        if(step>=26)scene=Held;
+        bool moving=false;
+        for(int &t:route){
+            if(t<0||t>=26)continue;
+            if(++t==26)sensor(2,true); // 共用同一只玄关传感器，只上报一次触发沿
+            else moving=true;
+        }
+        if(!moving)scene=Held;
     }
     refresh();
 }
