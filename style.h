@@ -38,10 +38,20 @@ inline void theme(){
     )");
 }
 inline bool owner(QWidget *parent){
-    bool ok=false;
-    auto pin=QInputDialog::getText(parent,"主人回家 · 模拟验证","输入演示 PIN（2468）后撤防",QLineEdit::Password,"",&ok);
-    if(ok&&pin!="2468")QMessageBox::warning(parent,"验证失败","演示 PIN 错误，仍保持布防。");
-    return ok&&pin=="2468";
+    QInputDialog pin(parent);
+    pin.setWindowTitle("主人回家 · 模拟验证");
+    pin.setLabelText("请输入演示 PIN（2468）以撤防");
+    pin.setTextEchoMode(QLineEdit::Password);
+    pin.setOkButtonText("确认撤防");
+    pin.setCancelButtonText("取消");
+    pin.setStyleSheet("QInputDialog {background:#17364b;} QInputDialog QLabel {color:#ffffff; font-weight:bold;} QInputDialog QLineEdit {color:#102e41; background:#ffffff;}");
+    if(pin.exec()!=QDialog::Accepted)return false;
+    if(pin.textValue()=="2468")return true;
+    QMessageBox warning(QMessageBox::Warning,"验证失败","演示 PIN 错误，仍保持布防。",QMessageBox::Ok,parent);
+    warning.setStyleSheet("QMessageBox {background:#17364b;} QMessageBox QLabel {color:white;}");
+    warning.button(QMessageBox::Ok)->setText("知道了");
+    warning.exec();
+    return false;
 }
 inline QLabel* label(QString text,QString role=""){
     auto l=new QLabel(text);l->setObjectName(role);return l;
